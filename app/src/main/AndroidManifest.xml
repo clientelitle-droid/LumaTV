@@ -3,6 +3,9 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <application
         android:allowBackup="false"
+        android:icon="@drawable/ic_lumatv"
+        android:roundIcon="@drawable/ic_lumatv"
+        android:banner="@drawable/tv_banner"
         android:label="Luma TV"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
