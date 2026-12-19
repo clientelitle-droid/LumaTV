@@ -29,6 +29,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LumaTV-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: LumaTV-APK
+          path: app/build/outputs/apk/debug/LumaTV.apk
           if-no-files-found: error
