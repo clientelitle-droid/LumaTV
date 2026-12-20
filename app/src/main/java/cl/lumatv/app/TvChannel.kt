@@ -5,31 +5,65 @@ data class TvChannel(
     val url: String,
     val group: String = "Sin categoría",
     val logoUrl: String? = null,
-    val language: String? = null
+    val language: String? = null,
+    val tvgId: String? = null
 )
 
 object M3uParser {
+    private val attributeRegex = Regex("""([\\w-]+)="([^"]*)"""")
+
     fun parse(text: String): List<TvChannel> {
-        val lines = text.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
         val result = linkedMapOf<String, TvChannel>()
-        var name = ""
-        var group = "Sin categoría"
-        var logo: String? = null
-        var language: String? = null
-        for (line in lines) {
-            if (line.startsWith("#EXTINF", ignoreCase = true)) {
-                name = line.substringAfterLast(',').trim().ifBlank { "Canal sin nombre" }
-                group = Regex("""group-title="([^"]*)"""").find(line)?.groupValues?.getOrNull(1) ?: "Sin categoría"
-                logo = Regex("""tvg-logo="([^"]*)"""").find(line)?.groupValues?.getOrNull(1)
-                language = Regex("""tvg-language="([^"]*)"""").find(line)?.groupValues?.getOrNull(1)
-            } else if (!line.startsWith("#") && line.startsWith("http", ignoreCase = true)) {
-                if (line !in result) result[line] = TvChannel(name, line, group, logo, language)
-                name = ""
-                group = "Sin categoría"
-                logo = null
-                language = null
+        var pendingName = ""
+        var pendingGroup = "Sin categoría"
+        var pendingLogo: String? = null
+        var pendingLanguage: String? = null
+        var pendingId: String? = null
+
+        text.lineSequence().map(String::trim).filter(String::isNotEmpty).forEach { line ->
+            when {
+                line.startsWith("#EXTINF", ignoreCase = true) -> {
+                    val attributes = attributeRegex.findAll(line)
+                        .associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+                    val displayName = line.substringAfter(',', "").trim()
+                    pendingName = displayName.ifBlank {
+                        attributes["tvg-name"]?.takeIf(String::isNotBlank) ?: "Canal sin nombre"
+                    }
+                    pendingGroup = attributes["group-title"]
+                        ?.takeIf(String::isNotBlank) ?: "Sin categoría"
+                    pendingLogo = attributes["tvg-logo"]?.takeIf(String::isNotBlank)
+                    pendingLanguage = attributes["tvg-language"]?.takeIf(String::isNotBlank)
+                    pendingId = attributes["tvg-id"]?.takeIf(String::isNotBlank)
+                }
+                line.startsWith("#EXTGRP:", ignoreCase = true) -> {
+                    pendingGroup = line.substringAfter(':').trim().ifBlank { pendingGroup }
+                }
+                !line.startsWith("#") && isSupportedStreamUrl(line) -> {
+                    if (line !in result) {
+                        result[line] = TvChannel(
+                            name = pendingName.ifBlank { "Canal sin nombre" },
+                            url = line,
+                            group = pendingGroup,
+                            logoUrl = pendingLogo,
+                            language = pendingLanguage,
+                            tvgId = pendingId
+                        )
+                    }
+                    pendingName = ""
+                    pendingGroup = "Sin categoría"
+                    pendingLogo = null
+                    pendingLanguage = null
+                    pendingId = null
+                }
             }
         }
         return result.values.toList()
+    }
+
+    private fun isSupportedStreamUrl(value: String): Boolean {
+        val lower = value.lowercase()
+        return lower.startsWith("http://") ||
+            lower.startsWith("https://") ||
+            lower.startsWith("rtsp://")
     }
 }
