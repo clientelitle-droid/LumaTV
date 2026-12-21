@@ -37,11 +37,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,6 +143,8 @@ private fun LumaHome(
     var showManualEditor by remember { mutableStateOf(false) }
     var manualText by remember { mutableStateOf("") }
     var manualError by remember { mutableStateOf<String?>(null) }
+    var isFullscreen by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
@@ -152,6 +158,15 @@ private fun LumaHome(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (isFullscreen && selectedChannel != null) {
+                    ChannelPlayer(
+                        channel = selectedChannel,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        onAudioTracks = { player -> TrackSelectionDialogBuilder(context, "Pista de audio", player, C.TRACK_TYPE_AUDIO).build().show() },
+                        onFullscreenToggle = { isFullscreen = false },
+                        fullscreen = true
+                    )
+                } else {
                 Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
                 Text("Tu biblioteca de canales", color = Color(0xFF9FB7BC))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -167,7 +182,13 @@ private fun LumaHome(
 
                 if (selectedChannel != null) {
                     Text("Reproduciendo: ${selectedChannel.name}", color = Color(0xFFEAF7F7), style = MaterialTheme.typography.titleMedium)
-                    ChannelPlayer(channel = selectedChannel)
+                    ChannelPlayer(
+                        channel = selectedChannel,
+                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                        onAudioTracks = { player -> TrackSelectionDialogBuilder(context, "Pista de audio", player, C.TRACK_TYPE_AUDIO).build().show() },
+                        onFullscreenToggle = { isFullscreen = true },
+                        fullscreen = false
+                    )
                 }
 
                 if (channels.isNotEmpty()) {
@@ -219,6 +240,7 @@ private fun LumaHome(
                     )
                 }
             }
+                }
         }
     }
 
@@ -266,36 +288,69 @@ private fun LumaHome(
 }
 
 @Composable
-private fun ChannelPlayer(channel: TvChannel) {
+private fun ChannelPlayer(
+    channel: TvChannel,
+    modifier: Modifier,
+    onAudioTracks: (ExoPlayer) -> Unit,
+    onFullscreenToggle: () -> Unit,
+    fullscreen: Boolean
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val trackSelector = remember(channel.url) { DefaultTrackSelector(context) }
     val player = remember(channel.url) {
-        ExoPlayer.Builder(context).build().apply {
-            val uri = Uri.parse(channel.url)
-            val path = uri.lastPathSegment.orEmpty().lowercase()
-            val itemBuilder = MediaItem.Builder().setUri(uri)
-            if (path.endsWith(".m3u8")) {
-                itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        ExoPlayer.Builder(context)
+            .setTrackSelector(trackSelector)
+            .build()
+            .apply {
+                val uri = Uri.parse(channel.url)
+                val path = uri.lastPathSegment.orEmpty().lowercase()
+                val itemBuilder = MediaItem.Builder().setUri(uri)
+                if (path.endsWith(".m3u8")) {
+                    itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+                }
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                        .build(),
+                    true
+                )
+                setHandleAudioBecomingNoisy(true)
+                volume = 1f
+                setMediaItem(itemBuilder.build())
+                playWhenReady = true
+                prepare()
             }
-            setMediaItem(itemBuilder.build())
-            playWhenReady = true
-            prepare()
-        }
     }
 
     DisposableEffect(player) {
         onDispose { player.release() }
     }
 
-    AndroidView(
-        factory = { viewContext ->
-            PlayerView(viewContext).also { view ->
-                view.useController = true
-                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                view.keepScreenOn = true
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).also { view ->
+                    view.useController = true
+                    view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    view.keepScreenOn = true
+                    view.player = player
+                }
+            },
+            update = { view ->
                 view.player = player
+                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            },
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(onClick = { onAudioTracks(player) }) { Text("Pista de audio") }
+            TextButton(onClick = onFullscreenToggle) {
+                Text(if (fullscreen) "Salir de pantalla completa" else "Pantalla completa")
             }
-        },
-        update = { it.player = player },
-        modifier = Modifier.fillMaxWidth().height(220.dp)
-    )
+        }
+    }
 }
