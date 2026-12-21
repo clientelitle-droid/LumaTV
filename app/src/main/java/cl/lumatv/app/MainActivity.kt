@@ -73,7 +73,15 @@ class MainActivity : ComponentActivity() {
                 statusMessage = statusMessage,
                 onImport = { playlistPicker.launch(arrayOf("*/*")) },
                 onApplyManual = { text -> loadManualPlaylist(text) },
-                onSelectChannel = { selectedChannel = it; statusMessage = "Abriendo canal: " + it.name + "…" }
+                onSelectChannel = { selectedChannel = it; statusMessage = "Abriendo canal: " + it.name + "…" },
+                onPreviousChannel = {
+                    val index = channels.indexOfFirst { it.url == selectedChannel?.url }
+                    if (index > 0) selectedChannel = channels[index - 1]
+                },
+                onNextChannel = {
+                    val index = channels.indexOfFirst { it.url == selectedChannel?.url }
+                    if (index >= 0 && index < channels.lastIndex) selectedChannel = channels[index + 1]
+                }
             )
         }
     }
@@ -139,7 +147,9 @@ private fun LumaHome(
     statusMessage: String,
     onImport: () -> Unit,
     onApplyManual: (String) -> Unit,
-    onSelectChannel: (TvChannel) -> Unit
+    onSelectChannel: (TvChannel) -> Unit,
+    onPreviousChannel: () -> Unit,
+    onNextChannel: () -> Unit
 ) {
     var selectedGroup by remember { mutableStateOf("Todas") }
     var searchText by remember { mutableStateOf("") }
@@ -184,6 +194,8 @@ private fun LumaHome(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         onAudioTracks = { player -> TrackSelectionDialogBuilder(context, "Pista de audio", player, C.TRACK_TYPE_AUDIO).build().show() },
                         onFullscreenToggle = { isFullscreen = false },
+                        onPreviousChannel = onPreviousChannel,
+                        onNextChannel = onNextChannel,
                         fullscreen = true
                     )
                 } else {
@@ -207,6 +219,8 @@ private fun LumaHome(
                         modifier = Modifier.fillMaxWidth().height(220.dp),
                         onAudioTracks = { player -> TrackSelectionDialogBuilder(context, "Pista de audio", player, C.TRACK_TYPE_AUDIO).build().show() },
                         onFullscreenToggle = { isFullscreen = true },
+                        onPreviousChannel = onPreviousChannel,
+                        onNextChannel = onNextChannel,
                         fullscreen = false
                     )
                 }
@@ -248,7 +262,6 @@ private fun LumaHome(
                                 ) {
                                     Text(channel.name, color = Color(0xFF183036), style = MaterialTheme.typography.titleMedium)
                                     Text(channel.group, color = Color(0xFF48636A), style = MaterialTheme.typography.bodySmall)
-                                    Button(onClick = { onSelectChannel(channel) }, modifier = Modifier.fillMaxWidth()) { Text("REPRODUCIR") }
                                 }
                             }
                         }
@@ -314,11 +327,17 @@ private fun ChannelPlayer(
     modifier: Modifier,
     onAudioTracks: (ExoPlayer) -> Unit,
     onFullscreenToggle: () -> Unit,
+    onPreviousChannel: () -> Unit,
+    onNextChannel: () -> Unit,
     fullscreen: Boolean
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var playbackStatus by remember(channel.url) { mutableStateOf("Conectando con " + channel.name + "…") }
-    val trackSelector = remember(channel.url) { DefaultTrackSelector(context) }
+    val trackSelector = remember(channel.url) {
+        DefaultTrackSelector(context).apply {
+            setParameters(buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false))
+        }
+    }
     val player = remember(channel.url) {
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)
@@ -382,7 +401,9 @@ private fun ChannelPlayer(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            TextButton(onClick = { onAudioTracks(player) }) { Text("Pista de audio") }
+            TextButton(onClick = onPreviousChannel) { Text("◀ Anterior") }
+            TextButton(onClick = onNextChannel) { Text("Siguiente ▶") }
+            TextButton(onClick = { onAudioTracks(player) }) { Text("Audio") }
             TextButton(onClick = onFullscreenToggle) {
                 Text(if (fullscreen) "Salir de pantalla completa" else "Pantalla completa")
             }
