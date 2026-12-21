@@ -43,6 +43,8 @@ jobs:
           set -a
           source "$BUNDLE_DIR/signing.env"
           set +a
+          echo "::add-mask::$LUMATV_STORE_PASSWORD"
+          echo "::add-mask::$LUMATV_KEY_PASSWORD"
           {
             echo "LUMATV_KEYSTORE_PATH=$BUNDLE_DIR/lumatv-release.p12"
             echo "LUMATV_STORE_PASSWORD=$LUMATV_STORE_PASSWORD"
@@ -65,11 +67,11 @@ jobs:
         run: |
           set -euo pipefail
           yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Build debug APK
@@ -80,7 +82,7 @@ jobs:
           set -euo pipefail
           mkdir -p release
           cp app/build/outputs/apk/debug/LumaTV.apk release/LumaTV.apk
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           "$BUILD_TOOLS/zipalign" -c -v 4 release/LumaTV.apk
           CERT_INFO="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/LumaTV.apk)"
           printf '%s\n' "$CERT_INFO"
