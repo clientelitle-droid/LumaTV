@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,10 +98,14 @@ private fun LumaHome(
 ) {
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build() }
+    val channelStore = remember(context) { ChannelStore(context) }
     var selectedGroup by remember { mutableStateOf("Todas") }
     var searchText by remember { mutableStateOf("") }
     var selectedChannel by remember { mutableStateOf<TvChannel?>(null) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    var favoriteUrls by remember { mutableStateOf(channelStore.favoriteUrls()) }
+    var showFavorites by remember { mutableStateOf(false) }
+    var lastChannelUrl by remember { mutableStateOf(channelStore.lastChannelUrl()) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -118,7 +123,18 @@ private fun LumaHome(
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
         (selectedGroup == "Todas" || channel.group == selectedGroup) &&
+            (!showFavorites || channel.url in favoriteUrls) &&
             channel.name.contains(searchText, ignoreCase = true)
+    }
+
+    fun playChannel(channel: TvChannel) {
+        selectedChannel = channel
+        playbackError = null
+        channelStore.saveLastChannel(channel.url)
+        lastChannelUrl = channel.url
+        player.setMediaItem(MediaItem.fromUri(channel.url))
+        player.prepare()
+        player.playWhenReady = true
     }
 
     MaterialTheme {
@@ -134,9 +150,23 @@ private fun LumaHome(
                 }
                 Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
 
+                channels.firstOrNull { it.url == lastChannelUrl }?.let { last ->
+                    Button(onClick = { playChannel(last) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Volver al último canal: ${last.name}")
+                    }
+                }
+
                 selectedChannel?.let { channel ->
                     Text("Reproduciendo: ${channel.name}", color = Color(0xFFEAF7F7),
                         style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = {
+                        val updated = favoriteUrls.toMutableSet()
+                        if (!updated.add(channel.url)) updated.remove(channel.url)
+                        channelStore.saveFavorites(updated)
+                        favoriteUrls = updated
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (channel.url in favoriteUrls) "★ Quitar de favoritos" else "☆ Añadir a favoritos")
+                    }
                     AndroidView(
                         factory = { viewContext ->
                             PlayerView(viewContext).apply {
@@ -161,10 +191,24 @@ private fun LumaHome(
                         label = { Text("Buscar canal") }
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(groups) { group ->
+                        item {
+                            FilterChip(
+                                selected = !showFavorites,
+                                onClick = { showFavorites = false },
+                                label = { Text("Todos") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = showFavorites,
+                                onClick = { showFavorites = true },
+                                label = { Text("★ Favoritos") }
+                            )
+                        }
+                        items(groups.filter { it != "Todas" }) { group ->
                             FilterChip(
                                 selected = selectedGroup == group,
-                                onClick = { selectedGroup = group },
+                                onClick = { selectedGroup = group; showFavorites = false },
                                 label = { Text(group) }
                             )
                         }
@@ -180,20 +224,18 @@ private fun LumaHome(
                     ) {
                         items(visibleChannels, key = { it.url }) { channel ->
                             Card(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    selectedChannel = channel
-                                    playbackError = null
-                                    player.setMediaItem(MediaItem.fromUri(channel.url))
-                                    player.prepare()
-                                    player.playWhenReady = true
-                                },
+                                modifier = Modifier.fillMaxWidth().clickable { playChannel(channel) },
                                 border = BorderStroke(1.dp, Color(0xFF29434A))
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Text(channel.name, color = Color(0xFF183036), style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "${if (channel.url in favoriteUrls) "★ " else ""}${channel.name}",
+                                        color = Color(0xFF183036),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
                                     Text(channel.group, color = Color(0xFF48636A), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
