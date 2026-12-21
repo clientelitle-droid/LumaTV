@@ -111,7 +111,7 @@ private fun LumaHome(
     var selectedGroup by androidx.compose.runtime.remember { mutableStateOf("Todas") }
     var searchText by androidx.compose.runtime.remember { mutableStateOf("") }
     var showManualEditor by androidx.compose.runtime.remember { mutableStateOf(false) }
-    var manualText by androidx.compose.runtime.remember { mutableStateOf("#EXTM3U\\n#EXTINF:-1 group-title=\"Canales\",Mi canal\\nhttps://ejemplo.com/stream.m3u8") }
+    var manualText by androidx.compose.runtime.remember { mutableStateOf("#EXTM3U\n#EXTINF:-1 group-title=\"Canales\",Mi canal\nhttps://ejemplo.com/stream.m3u8") }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
@@ -207,7 +207,7 @@ private fun LumaHome(
                         minLines = 8,
                         maxLines = 14,
                         label = { Text("Contenido de la lista") },
-                        placeholder = { Text("#EXTM3U\\n#EXTINF:-1,Canal\\nhttps://servidor/canal.m3u8") }
+                        placeholder = { Text("#EXTM3U\n#EXTINF:-1,Canal\nhttps://servidor/canal.m3u8") }
                     )
                 }
             },
