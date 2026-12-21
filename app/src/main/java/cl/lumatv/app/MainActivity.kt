@@ -46,7 +46,8 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var channels by mutableStateOf<List<TvChannel>>(emptyList())
-    private var statusMessage by mutableStateOf("Importa una lista M3U o M3U8 para comenzar.")
+    private var statusMessage by mutableStateOf("Preparando catálogo de canales de Chile…")
+    private var catalogLoading by mutableStateOf(false)
     private lateinit var playlistPicker: androidx.activity.result.ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,8 +61,32 @@ class MainActivity : ComponentActivity() {
             LumaHome(
                 channels = channels,
                 statusMessage = statusMessage,
-                onImport = { playlistPicker.launch(arrayOf("*/*")) }
+                catalogLoading = catalogLoading,
+                onImport = { playlistPicker.launch(arrayOf("*/*")) },
+                onRefreshCatalog = { loadPublicCatalog() }
             )
+        }
+        loadPublicCatalog()
+    }
+
+    private fun loadPublicCatalog() {
+        if (catalogLoading) return
+        catalogLoading = true
+        statusMessage = "Buscando canales en español y comprobando sus señales…"
+        lifecycleScope.launch {
+            runCatching { PublicCatalogRepository().loadOnlineSpanishChannels() }
+                .onSuccess { available ->
+                    channels = available
+                    statusMessage = if (available.isEmpty()) {
+                        "No encontramos señales HTTPS disponibles en este momento. Puedes importar tu propia lista."
+                    } else {
+                        "Catálogo actualizado: ${available.size} señales respondieron a la comprobación."
+                    }
+                }
+                .onFailure { error ->
+                    statusMessage = "No se pudo actualizar el catálogo: ${error.message ?: "sin conexión"}"
+                }
+            catalogLoading = false
         }
     }
 
@@ -93,7 +118,9 @@ class MainActivity : ComponentActivity() {
 private fun LumaHome(
     channels: List<TvChannel>,
     statusMessage: String,
-    onImport: () -> Unit
+    catalogLoading: Boolean,
+    onImport: () -> Unit,
+    onRefreshCatalog: () -> Unit
 ) {
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build() }
@@ -144,6 +171,9 @@ private fun LumaHome(
             ) {
                 Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
                 Text("Tu biblioteca de canales", color = Color(0xFF9FB7BC))
+                Button(onClick = onRefreshCatalog, enabled = !catalogLoading, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (catalogLoading) "Comprobando señales…" else "Actualizar canales disponibles")
+                }
                 Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
                     Text("Importar lista M3U / M3U8")
                 }
