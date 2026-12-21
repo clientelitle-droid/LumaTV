@@ -15,9 +15,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 
     defaultConfig {
         applicationId = "cl.lumatv.app"
@@ -28,9 +26,7 @@ android {
     }
 
     buildTypes {
-        debug {
-            // Mismo applicationId que la versión de actualización; evita instalaciones duplicadas.
-        }
+        debug { }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -60,4 +56,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }
