@@ -12,9 +12,10 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
- * Loads a public Chile channel directory and keeps secure HTTPS streams
- * that respond with a plausible HLS/video payload. This community index
- * does not guarantee broadcaster authorization or permanent availability.
+ * Builds a Spanish-language live TV catalog from public IPTV-org indexes.
+ * The Spanish playlist is the language allow-list. Chile and Biobio playlists
+ * only contribute preferred metadata for URLs already present in that list.
+ * A successful HTTP/HLS probe is not proof of continuous playback or licensing.
  */
 class PublicCatalogRepository {
     private val client = OkHttpClient.Builder()
@@ -25,19 +26,34 @@ class PublicCatalogRepository {
         .build()
 
     suspend fun loadOnlineSpanishChannels(): List<TvChannel> = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(CHILE_PLAYLIST_URL)
-            .header("User-Agent", "LumaTV/0.2 Android")
-            .build()
-
-        val playlist = client.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "No se pudo descargar el catálogo (${response.code})." }
-            response.body?.string().orEmpty()
+        val playlists = coroutineScope {
+            listOf(
+                async { fetchPlaylist(SPANISH_PLAYLIST_URL) },
+                async { fetchPlaylist(CHILE_PLAYLIST_URL) },
+                async { fetchPlaylist(BIOBIO_PLAYLIST_URL) }
+            ).awaitAll()
         }
-        val candidates = M3uParser.parse(playlist)
+
+        val spanishChannels = playlists[0].map { channel ->
+            channel.copy(language = channel.language ?: "es")
+        }
+        val allowedUrls = spanishChannels.map { it.url.normalizedUrl() }.toSet()
+
+        // Prefer local Biobio and Chile entries, but never add a channel that
+        // is absent from the Spanish-language allow-list.
+        val preferredLocal = (playlists[2] + playlists[1])
+            .filter { it.url.normalizedUrl() in allowedUrls }
+            .map { local ->
+                val languageSource = spanishChannels.firstOrNull {
+                    it.url.normalizedUrl() == local.url.normalizedUrl()
+                }
+                local.copy(language = languageSource?.language ?: "es")
+            }
+
+        val candidates = (preferredLocal + spanishChannels)
             .filter(::isSpanishCandidate)
             .filter { it.url.startsWith("https://", ignoreCase = true) }
-            .distinctBy { it.url }
+            .distinctBy { it.url.normalizedUrl() }
             .take(MAX_CANDIDATES)
 
         val semaphore = Semaphore(MAX_PARALLEL_CHECKS)
@@ -52,6 +68,18 @@ class PublicCatalogRepository {
         }
     }
 
+    private suspend fun fetchPlaylist(url: String): List<TvChannel> = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "LumaTV/0.3 Android")
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "No se pudo descargar una lista pública (${response.code})." }
+            M3uParser.parse(response.body?.string().orEmpty())
+        }
+    }
+
     private fun isSpanishCandidate(channel: TvChannel): Boolean {
         val language = channel.language.orEmpty().lowercase()
         if (language.isNotBlank() && language !in setOf("es", "spa", "spanish", "español")) {
@@ -60,8 +88,8 @@ class PublicCatalogRepository {
         val name = channel.name.lowercase()
         val excluded = listOf(
             "english", "en inglés", "in english", "united kingdom",
-            "united states", "usa", "uk", "china channel",
-            "[not 24/7]", "[geo-blocked]", "geo blocked"
+            "united states", "[not 24/7]", "not 24/7",
+            "[geo-blocked]", "geo blocked", "offline"
         )
         return excluded.none { marker -> name.contains(marker) }
     }
@@ -69,7 +97,7 @@ class PublicCatalogRepository {
     private fun isOnline(url: String): Boolean {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "LumaTV/0.2 Android")
+            .header("User-Agent", "LumaTV/0.3 Android")
             .header("Range", "bytes=0-1023")
             .get()
             .build()
@@ -91,8 +119,12 @@ class PublicCatalogRepository {
         }.getOrDefault(false)
     }
 
+    private fun String.normalizedUrl(): String = trim().trimEnd('/').lowercase()
+
     private companion object {
+        const val SPANISH_PLAYLIST_URL = "https://iptv-org.github.io/iptv/languages/spa.m3u"
         const val CHILE_PLAYLIST_URL = "https://iptv-org.github.io/iptv/countries/cl.m3u"
+        const val BIOBIO_PLAYLIST_URL = "https://iptv-org.github.io/iptv/subdivisions/cl-bi.m3u"
         const val MAX_CANDIDATES = 100
         const val MAX_PARALLEL_CHECKS = 10
     }
