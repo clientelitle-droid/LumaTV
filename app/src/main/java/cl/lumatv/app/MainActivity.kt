@@ -112,6 +112,7 @@ private fun LumaHome(
     var searchText by androidx.compose.runtime.remember { mutableStateOf("") }
     var showManualEditor by androidx.compose.runtime.remember { mutableStateOf(false) }
     var manualText by androidx.compose.runtime.remember { mutableStateOf("#EXTM3U\n#EXTINF:-1 group-title=\"Canales\",Mi canal\nhttps://ejemplo.com/stream.m3u8") }
+    var manualError by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
@@ -202,22 +203,25 @@ private fun LumaHome(
                     )
                     OutlinedTextField(
                         value = manualText,
-                        onValueChange = { manualText = it },
+                        onValueChange = { manualText = it; manualError = null },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 8,
                         maxLines = 14,
                         label = { Text("Contenido de la lista") },
                         placeholder = { Text("#EXTM3U\n#EXTINF:-1,Canal\nhttps://servidor/canal.m3u8") }
                     )
+                    manualError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onApplyManual(manualText)
-                        showManualEditor = false
-                    },
-                    enabled = manualText.contains("#EXTINF", ignoreCase = true)
+                        when {
+                            !manualText.contains("#EXTINF", ignoreCase = true) -> manualError = "Falta una línea #EXTINF por cada canal. Pega el contenido completo de la lista M3U."
+                            manualText.lineSequence().none { it.trim().startsWith("http://", true) || it.trim().startsWith("https://", true) || it.trim().startsWith("rtsp://", true) } -> manualError = "Falta la dirección del canal. Debe haber una URL http://, https:// o rtsp:// debajo de #EXTINF."
+                            else -> { onApplyManual(manualText); showManualEditor = false }
+                        }
+                    }
                 ) { Text("Cargar lista") }
             },
             dismissButton = {
