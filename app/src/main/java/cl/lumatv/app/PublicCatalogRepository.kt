@@ -29,8 +29,8 @@ class PublicCatalogRepository {
         val playlists = coroutineScope {
             listOf(
                 async { fetchPlaylist(SPANISH_PLAYLIST_URL) },
-                async { fetchPlaylist(CHILE_PLAYLIST_URL) },
-                async { fetchPlaylist(BIOBIO_PLAYLIST_URL) }
+                async { runCatching { fetchPlaylist(CHILE_PLAYLIST_URL) }.getOrDefault(emptyList()) },
+                async { runCatching { fetchPlaylist(BIOBIO_PLAYLIST_URL) }.getOrDefault(emptyList()) }
             ).awaitAll()
         }
 
