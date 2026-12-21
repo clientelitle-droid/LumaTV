@@ -423,7 +423,19 @@ private fun ChannelPlayer(
                                 "Audio activo: " + formats
                             }
                             supportedAudio.isNotEmpty() -> "Pista compatible encontrada; activando audio…"
-                            audioGroups.isNotEmpty() -> "Hay pista de audio, pero el dispositivo no la admite."
+                            audioGroups.isNotEmpty() -> {
+                                val unsupportedFormats = audioGroups.flatMap { group ->
+                                    (0 until group.length).map { index -> group.getTrackFormat(index) }
+                                }.map { format ->
+                                    listOfNotNull(
+                                        format.sampleMimeType,
+                                        format.codecs,
+                                        if (format.channelCount != Format.NO_VALUE) "${format.channelCount} canales" else null,
+                                        if (format.sampleRate != Format.NO_VALUE) "${format.sampleRate} Hz" else null
+                                    ).joinToString(" / ")
+                                }.distinct().joinToString("; ")
+                                "Audio no compatible: " + unsupportedFormats.ifBlank { "formato no identificado" }
+                            }
                             else -> "La transmisión no ofrece una pista de audio."
                         }
                     }
