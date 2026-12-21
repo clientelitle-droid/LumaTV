@@ -356,7 +356,7 @@ private fun ChannelPlayer(
         ExoPlayer.Builder(context)
             .setRenderersFactory(
                 DefaultRenderersFactory(context)
-                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
             )
             .setTrackSelector(trackSelector)
             .build()
