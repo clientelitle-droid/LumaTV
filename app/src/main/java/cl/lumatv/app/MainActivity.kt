@@ -6,11 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,19 +27,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var channels by mutableStateOf<List<TvChannel>>(emptyList())
+    private var selectedChannel by mutableStateOf<TvChannel?>(null)
     private var statusMessage by mutableStateOf("Importa una lista M3U/M3U8 o escribe su contenido manualmente.")
     private lateinit var playlistPicker: androidx.activity.result.ActivityResultLauncher<Array<String>>
 
@@ -51,9 +62,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             LumaHome(
                 channels = channels,
+                selectedChannel = selectedChannel,
                 statusMessage = statusMessage,
                 onImport = { playlistPicker.launch(arrayOf("*/*")) },
-                onApplyManual = { text -> loadManualPlaylist(text) }
+                onApplyManual = { text -> loadManualPlaylist(text) },
+                onSelectChannel = { selectedChannel = it }
             )
         }
     }
@@ -79,12 +92,14 @@ class MainActivity : ComponentActivity() {
             }
             parsed.onSuccess { result ->
                 channels = result
+                selectedChannel = null
                 statusMessage = if (result.isEmpty()) "No se encontraron canales M3U válidos (#EXTINF)." else "Lista M3U/M3U8 cargada: " + result.size + " canales."
             }.onFailure {
                 statusMessage = "No se pudo descargar o leer la lista. Comprueba el enlace y tu conexión."
             }
         }
     }
+
     private fun importPlaylist(uri: Uri) {
         statusMessage = "Leyendo lista…"
         lifecycleScope.launch {
@@ -97,6 +112,7 @@ class MainActivity : ComponentActivity() {
             }
             parsed.onSuccess { result ->
                 channels = result
+                selectedChannel = null
                 statusMessage = if (result.isEmpty()) {
                     "No se encontraron canales válidos. Comprueba que sea una lista M3U/M3U8."
                 } else {
@@ -112,15 +128,17 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun LumaHome(
     channels: List<TvChannel>,
+    selectedChannel: TvChannel?,
     statusMessage: String,
     onImport: () -> Unit,
-    onApplyManual: (String) -> Unit
+    onApplyManual: (String) -> Unit,
+    onSelectChannel: (TvChannel) -> Unit
 ) {
-    var selectedGroup by androidx.compose.runtime.remember { mutableStateOf("Todas") }
-    var searchText by androidx.compose.runtime.remember { mutableStateOf("") }
-    var showManualEditor by androidx.compose.runtime.remember { mutableStateOf(false) }
-    var manualText by androidx.compose.runtime.remember { mutableStateOf("") }
-    var manualError by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    var selectedGroup by remember { mutableStateOf("Todas") }
+    var searchText by remember { mutableStateOf("") }
+    var showManualEditor by remember { mutableStateOf(false) }
+    var manualText by remember { mutableStateOf("") }
+    var manualError by remember { mutableStateOf<String?>(null) }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
@@ -146,6 +164,11 @@ private fun LumaHome(
                 }
                 Text("Compatible con listas M3U y M3U8", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodySmall)
                 Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
+
+                if (selectedChannel != null) {
+                    Text("Reproduciendo: ${selectedChannel.name}", color = Color(0xFFEAF7F7), style = MaterialTheme.typography.titleMedium)
+                    ChannelPlayer(channel = selectedChannel)
+                }
 
                 if (channels.isNotEmpty()) {
                     OutlinedTextField(
@@ -175,8 +198,8 @@ private fun LumaHome(
                     ) {
                         items(visibleChannels, key = { it.url }) { channel ->
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                border = BorderStroke(1.dp, Color(0xFF29434A))
+                                modifier = Modifier.fillMaxWidth().clickable { onSelectChannel(channel) },
+                                border = BorderStroke(1.dp, if (selectedChannel?.url == channel.url) Color(0xFF53D6C5) else Color(0xFF29434A))
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -190,7 +213,7 @@ private fun LumaHome(
                     }
                 } else {
                     Text(
-                        "Importa un archivo o pega el contenido de una lista M3U/M3U8. La reproducción de vídeo se integrará en una siguiente etapa.",
+                        "Importa un archivo o pega el contenido de una lista M3U/M3U8.",
                         color = Color(0xFF9FB7BC),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -240,4 +263,39 @@ private fun LumaHome(
             }
         )
     }
+}
+
+@Composable
+private fun ChannelPlayer(channel: TvChannel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val player = remember(channel.url) {
+        ExoPlayer.Builder(context).build().apply {
+            val uri = Uri.parse(channel.url)
+            val path = uri.lastPathSegment.orEmpty().lowercase()
+            val itemBuilder = MediaItem.Builder().setUri(uri)
+            if (path.endsWith(".m3u8")) {
+                itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            }
+            setMediaItem(itemBuilder.build())
+            playWhenReady = true
+            prepare()
+        }
+    }
+
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+
+    AndroidView(
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                useController = true
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                keepScreenOn = true
+                player = this@ChannelPlayer.player
+            }
+        },
+        update = { it.player = player },
+        modifier = Modifier.fillMaxWidth().height(220.dp)
+    )
 }
