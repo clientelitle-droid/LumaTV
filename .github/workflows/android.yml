@@ -27,21 +27,23 @@ jobs:
       - name: Restore permanent LumaTV signing key
         shell: bash
         env:
-          LUMATV_KEYSTORE_BASE64: ${{ secrets.LUMATV_KEYSTORE_BASE64 }}
-          LUMATV_STORE_PASSWORD: ${{ secrets.LUMATV_STORE_PASSWORD }}
-          LUMATV_KEY_ALIAS: ${{ secrets.LUMATV_KEY_ALIAS }}
-          LUMATV_KEY_PASSWORD: ${{ secrets.LUMATV_KEY_PASSWORD }}
+          LUMATV_SIGNING_BUNDLE: ${{ secrets.LUMATV_SIGNING_BUNDLE }}
         run: |
           set -euo pipefail
-          if [ -z "$LUMATV_KEYSTORE_BASE64" ] || [ -z "$LUMATV_STORE_PASSWORD" ] || [ -z "$LUMATV_KEY_ALIAS" ] || [ -z "$LUMATV_KEY_PASSWORD" ]; then
-            echo "::error::Configure the four LumaTV signing secrets in GitHub repository settings before building."
+          if [ -z "$LUMATV_SIGNING_BUNDLE" ]; then
+            echo "::error::Configure the LUMATV_SIGNING_BUNDLE repository secret before building."
             exit 1
           fi
-          KEYSTORE_PATH="$RUNNER_TEMP/lumatv-release.p12"
-          printf '%s' "$LUMATV_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
+          BUNDLE_DIR="$RUNNER_TEMP/lumatv-signing"
+          mkdir -p "$BUNDLE_DIR"
+          printf '%s' "$LUMATV_SIGNING_BUNDLE" | base64 --decode > "$RUNNER_TEMP/lumatv-signing.zip"
+          unzip -q "$RUNNER_TEMP/lumatv-signing.zip" -d "$BUNDLE_DIR"
+          test -s "$BUNDLE_DIR/lumatv-release.p12"
+          set -a
+          source "$BUNDLE_DIR/signing.env"
+          set +a
           {
-            echo "LUMATV_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "LUMATV_KEYSTORE_PATH=$BUNDLE_DIR/lumatv-release.p12"
             echo "LUMATV_STORE_PASSWORD=$LUMATV_STORE_PASSWORD"
             echo "LUMATV_KEY_ALIAS=$LUMATV_KEY_ALIAS"
             echo "LUMATV_KEY_PASSWORD=$LUMATV_KEY_PASSWORD"
