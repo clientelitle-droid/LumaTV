@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -163,22 +164,23 @@ private fun LumaHome(
     var isFullscreen by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    DisposableEffect(isFullscreen) {
-        val decor = (context as? Activity)?.window?.decorView
-        val previousFlags = decor?.systemUiVisibility ?: 0
-        if (isFullscreen) {
-            decor?.systemUiVisibility = (
+    val decorView = remember(context) { (context as? Activity)?.window?.decorView }
+    val originalSystemUiFlags = remember(decorView) { decorView?.systemUiVisibility ?: 0 }
+    DisposableEffect(decorView) {
+        onDispose { decorView?.systemUiVisibility = originalSystemUiFlags }
+    }
+    SideEffect {
+        decorView?.systemUiVisibility = if (isFullscreen) {
+            originalSystemUiFlags or
                 android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                )
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         } else {
-            decor?.systemUiVisibility = previousFlags
+            originalSystemUiFlags
         }
-        onDispose { decor?.systemUiVisibility = previousFlags }
     }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
@@ -193,17 +195,7 @@ private fun LumaHome(
                 modifier = Modifier.fillMaxSize().then(if (isFullscreen) Modifier else Modifier.padding(16.dp)),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (isFullscreen && selectedChannel != null) {
-                    ChannelPlayer(
-                        channel = selectedChannel,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        onAudioTracks = { player -> TrackSelectionDialogBuilder(context, "Pista de audio", player, C.TRACK_TYPE_AUDIO).build().show() },
-                        onFullscreenToggle = { isFullscreen = false },
-                        onPreviousChannel = onPreviousChannel,
-                        onNextChannel = onNextChannel,
-                        fullscreen = true
-                    )
-                } else {
+                if (!isFullscreen) {
                 Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
                 Text("Tu biblioteca de canales", color = Color(0xFF9FB7BC))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -216,20 +208,6 @@ private fun LumaHome(
                 }
                 Text("Compatible con listas M3U y M3U8", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodySmall)
                 Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
-
-                if (showPlayer && selectedChannel != null) {
-                    TextButton(onClick = { showPlayer = false; isFullscreen = false }) { Text("← Volver a canales") }
-                    Text("Reproductor: ${selectedChannel.name}", color = Color(0xFFEAF7F7), style = MaterialTheme.typography.titleMedium)
-                    ChannelPlayer(
-                        channel = selectedChannel,
-                        modifier = Modifier.fillMaxWidth().height(220.dp),
-                        onAudioTracks = { player -> TrackSelectionDialogBuilder(context, "Pista de audio", player, C.TRACK_TYPE_AUDIO).build().show() },
-                        onFullscreenToggle = { isFullscreen = true },
-                        onPreviousChannel = onPreviousChannel,
-                        onNextChannel = onNextChannel,
-                        fullscreen = false
-                    )
-                }
 
                 if (channels.isNotEmpty()) {
                     OutlinedTextField(
@@ -280,6 +258,21 @@ private fun LumaHome(
                     )
                 }
             }
+                }
+                if (showPlayer && selectedChannel != null) {
+                    if (!isFullscreen) {
+                        TextButton(onClick = { showPlayer = false; isFullscreen = false }) { Text("← Volver a canales") }
+                        Text("Reproductor: ${selectedChannel.name}", color = Color(0xFFEAF7F7), style = MaterialTheme.typography.titleMedium)
+                    }
+                    ChannelPlayer(
+                        channel = selectedChannel,
+                        modifier = if (isFullscreen) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(220.dp),
+                        onAudioTracks = { player -> TrackSelectionDialogBuilder(context, "Pista de audio", player, C.TRACK_TYPE_AUDIO).build().show() },
+                        onFullscreenToggle = { isFullscreen = !isFullscreen },
+                        onPreviousChannel = onPreviousChannel,
+                        onNextChannel = onNextChannel,
+                        fullscreen = isFullscreen
+                    )
                 }
         }
     }
