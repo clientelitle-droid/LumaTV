@@ -13,7 +13,7 @@ val hasPermanentSigning = listOf(signingStorePath, signingStorePassword, signing
 
 android {
     namespace = "cl.lumatv.app"
-    compileSdk = 35
+    compileSdk = 36
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
