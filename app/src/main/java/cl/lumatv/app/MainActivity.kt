@@ -288,11 +288,11 @@ private fun ChannelPlayer(channel: TvChannel) {
 
     AndroidView(
         factory = { viewContext ->
-            PlayerView(viewContext).apply {
-                useController = true
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                keepScreenOn = true
-                player = this@ChannelPlayer.player
+            PlayerView(viewContext).also { view ->
+                view.useController = true
+                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                view.keepScreenOn = true
+                view.player = player
             }
         },
         update = { it.player = player },
