@@ -3,13 +3,13 @@ name: Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/manual-m3u-editor" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -98,3 +98,13 @@ jobs:
           path: release/LumaTV.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish public APK release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/manual-m3u-editor'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: LumaTV 0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: false
+          files: release/LumaTV.apk
