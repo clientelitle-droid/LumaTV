@@ -84,7 +84,7 @@ jobs:
           CERT_INFO="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/LumaTV.apk)"
           printf '%s\n' "$CERT_INFO"
           CERT_FINGERPRINT="$(printf '%s' "$CERT_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          test "$CERT_FINGERPRINT" = "8ced302f29e8df2a559808612fece8a45f9ae9332108568bf4dc2391cfc77bd9"
+          test "$CERT_FINGERPRINT" = "310b4f96f7f49ded9c6003ea6c9e6331ab5fd893b7be2aa810af3d6d484e33e4"
           "$BUILD_TOOLS/aapt" dump badging release/LumaTV.apk | tee release/apk-badging.txt
           grep -q "package: name='cl.lumatv.app'" release/apk-badging.txt
           grep -q "sdkVersion:'23'" release/apk-badging.txt
