@@ -59,24 +59,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadManualPlaylist(text: String) {
-        statusMessage = "Procesando lista escrita…"
+        statusMessage = "Procesando lista M3U/M3U8…"
         lifecycleScope.launch {
-            val parsed = withContext(Dispatchers.Default) {
-                runCatching { M3uParser.parse(text) }
+            val parsed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val input = text.trim()
+                    val playlistText = if (input.startsWith("http://", true) || input.startsWith("https://", true)) {
+                        val connection = java.net.URL(input).openConnection() as java.net.HttpURLConnection
+                        try {
+                            connection.connectTimeout = 15000
+                            connection.readTimeout = 20000
+                            connection.instanceFollowRedirects = true
+                            connection.setRequestProperty("User-Agent", "LumaTV/1.0")
+                            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        } finally { connection.disconnect() }
+                    } else input
+                    withContext(Dispatchers.Default) { M3uParser.parse(playlistText) }
+                }
             }
             parsed.onSuccess { result ->
                 channels = result
-                statusMessage = if (result.isEmpty()) {
-                    "No se encontraron canales válidos. Revisa las líneas #EXTINF y las direcciones http(s)/rtsp."
-                } else {
-                    "Lista manual cargada: ${result.size} canales."
-                }
+                statusMessage = if (result.isEmpty()) "No se encontraron canales M3U válidos (#EXTINF)." else "Lista M3U/M3U8 cargada: " + result.size + " canales."
             }.onFailure {
-                statusMessage = "No se pudo procesar el texto de la lista."
+                statusMessage = "No se pudo descargar o leer la lista. Comprueba el enlace y tu conexión."
             }
         }
     }
-
     private fun importPlaylist(uri: Uri) {
         statusMessage = "Leyendo lista…"
         lifecycleScope.launch {
@@ -111,7 +119,7 @@ private fun LumaHome(
     var selectedGroup by androidx.compose.runtime.remember { mutableStateOf("Todas") }
     var searchText by androidx.compose.runtime.remember { mutableStateOf("") }
     var showManualEditor by androidx.compose.runtime.remember { mutableStateOf(false) }
-    var manualText by androidx.compose.runtime.remember { mutableStateOf("#EXTM3U\n#EXTINF:-1 group-title=\"Canales\",Mi canal\nhttps://ejemplo.com/stream.m3u8") }
+    var manualText by androidx.compose.runtime.remember { mutableStateOf("") }
     var manualError by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
@@ -198,7 +206,7 @@ private fun LumaHome(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Pega o escribe el contenido completo de tu lista. Cada canal debe tener una línea #EXTINF y debajo su dirección http://, https:// o rtsp://.",
+                        "Pega un enlace directo a una lista .m3u/.m3u8 o pega el contenido completo de la lista.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
@@ -216,10 +224,13 @@ private fun LumaHome(
             confirmButton = {
                 Button(
                     onClick = {
+                        val input = manualText.trim()
                         when {
-                            !manualText.contains("#EXTINF", ignoreCase = true) -> manualError = "Falta una línea #EXTINF por cada canal. Pega el contenido completo de la lista M3U."
-                            manualText.lineSequence().none { it.trim().startsWith("http://", true) || it.trim().startsWith("https://", true) || it.trim().startsWith("rtsp://", true) } -> manualError = "Falta la dirección del canal. Debe haber una URL http://, https:// o rtsp:// debajo de #EXTINF."
-                            else -> { onApplyManual(manualText); showManualEditor = false }
+                            input.isEmpty() -> manualError = "Pega un enlace .m3u/.m3u8 o el contenido de la lista."
+                            input.startsWith("http://", true) || input.startsWith("https://", true) -> { onApplyManual(input); showManualEditor = false }
+                            !input.contains("#EXTINF", ignoreCase = true) -> manualError = "El contenido no contiene #EXTINF. Si tienes un enlace M3U8, pega la dirección completa."
+                            input.lineSequence().none { it.trim().startsWith("http://", true) || it.trim().startsWith("https://", true) || it.trim().startsWith("rtsp://", true) } -> manualError = "Falta la dirección del canal debajo de #EXTINF."
+                            else -> { onApplyManual(input); showManualEditor = false }
                         }
                     }
                 ) { Text("Cargar lista") }
