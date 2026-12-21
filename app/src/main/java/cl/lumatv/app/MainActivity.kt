@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +38,7 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var channels by mutableStateOf<List<TvChannel>>(emptyList())
-    private var statusMessage by mutableStateOf("Importa una lista M3U o M3U8 para comenzar.")
+    private var statusMessage by mutableStateOf("Importa una lista M3U/M3U8 o escribe su contenido manualmente.")
     private lateinit var playlistPicker: androidx.activity.result.ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,8 +52,28 @@ class MainActivity : ComponentActivity() {
             LumaHome(
                 channels = channels,
                 statusMessage = statusMessage,
-                onImport = { playlistPicker.launch(arrayOf("*/*")) }
+                onImport = { playlistPicker.launch(arrayOf("*/*")) },
+                onApplyManual = { text -> loadManualPlaylist(text) }
             )
+        }
+    }
+
+    private fun loadManualPlaylist(text: String) {
+        statusMessage = "Procesando lista escrita…"
+        lifecycleScope.launch {
+            val parsed = withContext(Dispatchers.Default) {
+                runCatching { M3uParser.parse(text) }
+            }
+            parsed.onSuccess { result ->
+                channels = result
+                statusMessage = if (result.isEmpty()) {
+                    "No se encontraron canales válidos. Revisa las líneas #EXTINF y las direcciones http(s)/rtsp."
+                } else {
+                    "Lista manual cargada: ${result.size} canales."
+                }
+            }.onFailure {
+                statusMessage = "No se pudo procesar el texto de la lista."
+            }
         }
     }
 
@@ -83,10 +105,13 @@ class MainActivity : ComponentActivity() {
 private fun LumaHome(
     channels: List<TvChannel>,
     statusMessage: String,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onApplyManual: (String) -> Unit
 ) {
     var selectedGroup by androidx.compose.runtime.remember { mutableStateOf("Todas") }
     var searchText by androidx.compose.runtime.remember { mutableStateOf("") }
+    var showManualEditor by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var manualText by androidx.compose.runtime.remember { mutableStateOf("#EXTM3U\\n#EXTINF:-1 group-title=\"Canales\",Mi canal\\nhttps://ejemplo.com/stream.m3u8") }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
@@ -102,9 +127,15 @@ private fun LumaHome(
             ) {
                 Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
                 Text("Tu biblioteca de canales", color = Color(0xFF9FB7BC))
-                Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
-                    Text("Importar lista M3U / M3U8")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onImport, modifier = Modifier.weight(1f)) {
+                        Text("Importar archivo")
+                    }
+                    Button(onClick = { showManualEditor = true }, modifier = Modifier.weight(1f)) {
+                        Text("Escribir lista")
+                    }
                 }
+                Text("Compatible con listas M3U y M3U8", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodySmall)
                 Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
 
                 if (channels.isNotEmpty()) {
@@ -150,12 +181,48 @@ private fun LumaHome(
                     }
                 } else {
                     Text(
-                        "La primera prueba es la importación y lectura local. Todavía no se conecta a servidores ni reproduce vídeo.",
+                        "Importa un archivo o pega el contenido de una lista M3U/M3U8. La reproducción de vídeo se integrará en una siguiente etapa.",
                         color = Color(0xFF9FB7BC),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
         }
+    }
+
+    if (showManualEditor) {
+        AlertDialog(
+            onDismissRequest = { showManualEditor = false },
+            title = { Text("Editor manual M3U / M3U8") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Pega o escribe el contenido completo de tu lista. Cada canal debe tener una línea #EXTINF y debajo su dirección http://, https:// o rtsp://.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = manualText,
+                        onValueChange = { manualText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 8,
+                        maxLines = 14,
+                        label = { Text("Contenido de la lista") },
+                        placeholder = { Text("#EXTM3U\\n#EXTINF:-1,Canal\\nhttps://servidor/canal.m3u8") }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onApplyManual(manualText)
+                        showManualEditor = false
+                    },
+                    enabled = manualText.contains("#EXTINF", ignoreCase = true)
+                ) { Text("Cargar lista") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualEditor = false }) { Text("Cancelar") }
+            }
+        )
     }
 }
