@@ -158,6 +158,7 @@ private fun LumaHome(
     var manualText by remember { mutableStateOf("") }
     var manualError by remember { mutableStateOf<String?>(null) }
     var isFullscreen by remember { mutableStateOf(false) }
+    var showPlayer by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     DisposableEffect(isFullscreen) {
         val decor = (context as? Activity)?.window?.decorView
@@ -213,8 +214,9 @@ private fun LumaHome(
                 Text("Compatible con listas M3U y M3U8", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodySmall)
                 Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
 
-                if (selectedChannel != null) {
-                    Text("Reproduciendo: ${selectedChannel.name}", color = Color(0xFFEAF7F7), style = MaterialTheme.typography.titleMedium)
+                if (showPlayer && selectedChannel != null) {
+                    TextButton(onClick = { showPlayer = false; isFullscreen = false }) { Text("← Volver a canales") }
+                    Text("Reproductor: ${selectedChannel.name}", color = Color(0xFFEAF7F7), style = MaterialTheme.typography.titleMedium)
                     ChannelPlayer(
                         channel = selectedChannel,
                         modifier = Modifier.fillMaxWidth().height(220.dp),
@@ -254,7 +256,7 @@ private fun LumaHome(
                     ) {
                         items(visibleChannels, key = { it.url }) { channel ->
                             Card(
-                                modifier = Modifier.fillMaxWidth().clickable { onSelectChannel(channel) },
+                                modifier = Modifier.fillMaxWidth().clickable { onSelectChannel(channel); showPlayer = true },
                                 border = BorderStroke(1.dp, if (selectedChannel?.url == channel.url) Color(0xFF53D6C5) else Color(0xFF29434A))
                             ) {
                                 Column(
