@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var channels by mutableStateOf<List<TvChannel>>(emptyList())
-    private var statusMessage by mutableStateOf("Preparando catálogo de canales de Chile…")
+    private var statusMessage by mutableStateOf("Preparando catálogo de canales en español…")
     private var catalogLoading by mutableStateOf(false)
     private lateinit var playlistPicker: androidx.activity.result.ActivityResultLauncher<Array<String>>
 
@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
     private fun loadPublicCatalog() {
         if (catalogLoading) return
         catalogLoading = true
-        statusMessage = "Buscando canales en español y comprobando sus señales…"
+        statusMessage = "Buscando señales en español y priorizando Chile y Biobío…"
         lifecycleScope.launch {
             runCatching { PublicCatalogRepository().loadOnlineSpanishChannels() }
                 .onSuccess { available ->
@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
                     statusMessage = if (available.isEmpty()) {
                         "No encontramos señales HTTPS disponibles en este momento. Puedes importar tu propia lista."
                     } else {
-                        "Catálogo actualizado: ${available.size} señales respondieron a la comprobación."
+                        "Catálogo actualizado: ${available.size} señales superaron la comprobación inicial."
                     }
                 }
                 .onFailure { error ->
@@ -272,7 +272,7 @@ private fun LumaHome(
                     }
                 } else {
                     Text(
-                        "La primera prueba es la importación y lectura local. La reproducción se habilita al seleccionar un canal de una lista M3U/M3U8.",
+                        "Este catálogo contiene televisión en vivo. Películas y series se mantendrán en una sección independiente.",
                         color = Color(0xFF9FB7BC),
                         style = MaterialTheme.typography.bodyMedium
                     )
