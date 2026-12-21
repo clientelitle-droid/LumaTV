@@ -24,25 +24,28 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Restore stable debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: lumatv-debug-signing-v1
-      - name: Ensure debug signing key exists for cache
+      - name: Restore permanent LumaTV signing key
         shell: bash
+        env:
+          LUMATV_KEYSTORE_BASE64: ${{ secrets.LUMATV_KEYSTORE_BASE64 }}
+          LUMATV_STORE_PASSWORD: ${{ secrets.LUMATV_STORE_PASSWORD }}
+          LUMATV_KEY_ALIAS: ${{ secrets.LUMATV_KEY_ALIAS }}
+          LUMATV_KEY_PASSWORD: ${{ secrets.LUMATV_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
+          if [ -z "$LUMATV_KEYSTORE_BASE64" ] || [ -z "$LUMATV_STORE_PASSWORD" ] || [ -z "$LUMATV_KEY_ALIAS" ] || [ -z "$LUMATV_KEY_PASSWORD" ]; then
+            echo "::error::Configure the four LumaTV signing secrets in GitHub repository settings before building."
+            exit 1
           fi
+          KEYSTORE_PATH="$RUNNER_TEMP/lumatv-release.p12"
+          printf '%s' "$LUMATV_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          {
+            echo "LUMATV_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "LUMATV_STORE_PASSWORD=$LUMATV_STORE_PASSWORD"
+            echo "LUMATV_KEY_ALIAS=$LUMATV_KEY_ALIAS"
+            echo "LUMATV_KEY_PASSWORD=$LUMATV_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
       - name: Locate Android SDK tools
         shell: bash
         run: |
