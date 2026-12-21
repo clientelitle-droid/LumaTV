@@ -44,6 +44,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -370,6 +371,22 @@ private fun ChannelPlayer(
                         }
                     }
                     override fun onIsPlayingChanged(isPlayingNow: Boolean) { if (isPlayingNow) playbackStatus = "Reproduciendo" }
+                    override fun onTracksChanged(tracks: Tracks) {
+                        val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                        val audioFormats = audioGroups.flatMap { group ->
+                            (0 until group.length).map { index -> group.getTrackFormat(index) }
+                        }
+                        playbackStatus = if (audioFormats.isEmpty()) {
+                            "Sin pista de audio detectada en esta transmisión."
+                        } else {
+                            val formats = audioFormats.mapNotNull { format ->
+                                format.label?.takeIf { it.isNotBlank() }
+                                    ?: format.codecs?.takeIf { it.isNotBlank() }
+                                    ?: format.sampleMimeType
+                            }.distinct().joinToString(", ")
+                            "Pista(s) de audio detectada(s): " + formats
+                        }
+                    }
                     override fun onPlayerError(error: PlaybackException) { playbackStatus = "Error (" + error.errorCodeName + "): " + (error.message ?: "formato o servidor no compatible") }
                 })
                 prepare()
