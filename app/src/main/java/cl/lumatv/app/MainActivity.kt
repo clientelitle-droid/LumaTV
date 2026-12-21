@@ -255,6 +255,7 @@ private fun LumaHome(
                 } else if (!isFullscreen && channels.isEmpty()) {
                     Text("Importa un archivo o pega el contenido de una lista M3U/M3U8.", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodyMedium)
                 }
+            }
         }
     }
 
