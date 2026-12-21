@@ -1,7 +1,6 @@
 package cl.lumatv.app
 
 import android.app.Activity
-import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -43,6 +42,8 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -72,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 statusMessage = statusMessage,
                 onImport = { playlistPicker.launch(arrayOf("*/*")) },
                 onApplyManual = { text -> loadManualPlaylist(text) },
-                onSelectChannel = { selectedChannel = it }
+                onSelectChannel = { selectedChannel = it; statusMessage = "Abriendo canal: " + it.name + "…" }
             )
         }
     }
@@ -247,6 +248,7 @@ private fun LumaHome(
                                 ) {
                                     Text(channel.name, color = Color(0xFF183036), style = MaterialTheme.typography.titleMedium)
                                     Text(channel.group, color = Color(0xFF48636A), style = MaterialTheme.typography.bodySmall)
+                                    Button(onClick = { onSelectChannel(channel) }, modifier = Modifier.fillMaxWidth()) { Text("REPRODUCIR") }
                                 }
                             }
                         }
@@ -315,6 +317,7 @@ private fun ChannelPlayer(
     fullscreen: Boolean
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var playbackStatus by remember(channel.url) { mutableStateOf("Conectando con " + channel.name + "…") }
     val trackSelector = remember(channel.url) { DefaultTrackSelector(context) }
     val player = remember(channel.url) {
         ExoPlayer.Builder(context)
@@ -338,6 +341,18 @@ private fun ChannelPlayer(
                 volume = 1f
                 setMediaItem(itemBuilder.build())
                 playWhenReady = true
+                addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        playbackStatus = when (playbackState) {
+                            Player.STATE_BUFFERING -> "Conectando / cargando transmisión…"
+                            Player.STATE_READY -> if (isPlaying) "Reproduciendo" else "Transmisión lista; pulsa reproducir"
+                            Player.STATE_ENDED -> "La transmisión terminó."
+                            else -> playbackStatus
+                        }
+                    }
+                    override fun onIsPlayingChanged(isPlayingNow: Boolean) { if (isPlayingNow) playbackStatus = "Reproduciendo" }
+                    override fun onPlayerError(error: PlaybackException) { playbackStatus = "Error (" + error.errorCodeName + "): " + (error.message ?: "formato o servidor no compatible") }
+                })
                 prepare()
             }
     }
@@ -347,6 +362,7 @@ private fun ChannelPlayer(
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(playbackStatus, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).also { view ->
