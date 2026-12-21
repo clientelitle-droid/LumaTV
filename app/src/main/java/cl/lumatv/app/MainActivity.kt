@@ -196,68 +196,29 @@ private fun LumaHome(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (!isFullscreen) {
-                Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
-                Text("Tu biblioteca de canales", color = Color(0xFF9FB7BC))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onImport, modifier = Modifier.weight(1f)) {
-                        Text("Importar archivo")
+                    Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
+                    Text("Tu biblioteca de canales", color = Color(0xFF9FB7BC))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onImport, modifier = Modifier.weight(1f)) { Text("Importar archivo") }
+                        Button(onClick = { showManualEditor = true }, modifier = Modifier.weight(1f)) { Text("Escribir lista") }
                     }
-                    Button(onClick = { showManualEditor = true }, modifier = Modifier.weight(1f)) {
-                        Text("Escribir lista")
-                    }
-                }
-                Text("Compatible con listas M3U y M3U8", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodySmall)
-                Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
-
-                if (channels.isNotEmpty()) {
-                    OutlinedTextField(
-                        value = searchText,
-                        onValueChange = { searchText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Buscar canal") }
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(groups) { group ->
-                            FilterChip(
-                                selected = selectedGroup == group,
-                                onClick = { selectedGroup = group },
-                                label = { Text(group) }
-                            )
-                        }
-                    }
-                    Text(
-                        "${visibleChannels.size} canales",
-                        color = Color(0xFF9FB7BC),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(visibleChannels, key = { it.url }) { channel ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth().clickable { onSelectChannel(channel); showPlayer = true },
-                                border = BorderStroke(1.dp, if (selectedChannel?.url == channel.url) Color(0xFF53D6C5) else Color(0xFF29434A))
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Text(channel.name, color = Color(0xFF183036), style = MaterialTheme.typography.titleMedium)
-                                    Text(channel.group, color = Color(0xFF48636A), style = MaterialTheme.typography.bodySmall)
-                                }
+                    Text("Compatible con listas M3U y M3U8", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodySmall)
+                    Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
+                    if (channels.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = searchText,
+                            onValueChange = { searchText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Buscar canal") }
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(groups) { group ->
+                                FilterChip(selected = selectedGroup == group, onClick = { selectedGroup = group }, label = { Text(group) })
                             }
                         }
+                        Text("${visibleChannels.size} canales", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.labelMedium)
                     }
-                } else {
-                    Text(
-                        "Importa un archivo o pega el contenido de una lista M3U/M3U8.",
-                        color = Color(0xFF9FB7BC),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
                 }
                 if (showPlayer && selectedChannel != null) {
                     if (!isFullscreen) {
@@ -273,6 +234,26 @@ private fun LumaHome(
                         onNextChannel = onNextChannel,
                         fullscreen = isFullscreen
                     )
+                }
+                if (!isFullscreen && channels.isNotEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(visibleChannels, key = { it.url }) { channel ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable { onSelectChannel(channel); showPlayer = true },
+                                border = BorderStroke(1.dp, if (selectedChannel?.url == channel.url) Color(0xFF53D6C5) else Color(0xFF29434A))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(channel.name, color = Color(0xFF183036), style = MaterialTheme.typography.titleMedium)
+                                    Text(channel.group, color = Color(0xFF48636A), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                } else if (!isFullscreen && channels.isEmpty()) {
+                    Text("Importa un archivo o pega el contenido de una lista M3U/M3U8.", color = Color(0xFF9FB7BC), style = MaterialTheme.typography.bodyMedium)
                 }
         }
     }
