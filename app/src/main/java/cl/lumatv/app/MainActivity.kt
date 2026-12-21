@@ -1,5 +1,6 @@
 package cl.lumatv.app
 
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -155,7 +156,7 @@ private fun LumaHome(
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101820)) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
+                modifier = Modifier.fillMaxSize().then(if (isFullscreen) Modifier else Modifier.padding(16.dp)),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (isFullscreen && selectedChannel != null) {
