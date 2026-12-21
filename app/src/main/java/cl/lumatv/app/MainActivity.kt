@@ -1,6 +1,7 @@
 package cl.lumatv.app
 
 import android.app.Activity
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -146,6 +147,23 @@ private fun LumaHome(
     var manualError by remember { mutableStateOf<String?>(null) }
     var isFullscreen by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    DisposableEffect(isFullscreen) {
+        val decor = (context as? Activity)?.window?.decorView
+        val previousFlags = decor?.systemUiVisibility ?: 0
+        if (isFullscreen) {
+            decor?.systemUiVisibility = (
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+        } else {
+            decor?.systemUiVisibility = previousFlags
+        }
+        onDispose { decor?.systemUiVisibility = previousFlags }
+    }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
