@@ -344,6 +344,14 @@ private fun ChannelPlayer(
             setParameters(buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false))
         }
     }
+    var resizeMode by remember(channel.url) {
+        mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+    }
+    val resizeLabel = when (resizeMode) {
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Ampliar"
+        AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Estirar"
+        else -> "Ajustar"
+    }
     val player = remember(channel.url) {
         ExoPlayer.Builder(context)
             .setRenderersFactory(
@@ -468,7 +476,7 @@ private fun ChannelPlayer(
             },
             update = { view ->
                 view.player = player
-                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                view.resizeMode = resizeMode
             },
             modifier = Modifier.fillMaxWidth().weight(1f)
         )
@@ -479,6 +487,13 @@ private fun ChannelPlayer(
             TextButton(onClick = onPreviousChannel) { Text("◀ Anterior") }
             TextButton(onClick = onNextChannel) { Text("Siguiente ▶") }
             TextButton(onClick = { onAudioTracks(player) }) { Text("Audio") }
+            TextButton(onClick = {
+                resizeMode = when (resizeMode) {
+                    AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            }) { Text("Escala: $resizeLabel") }
             TextButton(onClick = onFullscreenToggle) {
                 Text(if (fullscreen) "Salir de pantalla completa" else "Pantalla completa")
             }
