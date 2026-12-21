@@ -6,11 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -23,13 +24,22 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,8 +95,25 @@ private fun LumaHome(
     statusMessage: String,
     onImport: () -> Unit
 ) {
-    var selectedGroup by androidx.compose.runtime.remember { mutableStateOf("Todas") }
-    var searchText by androidx.compose.runtime.remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val player = remember(context) { ExoPlayer.Builder(context).build() }
+    var selectedGroup by remember { mutableStateOf("Todas") }
+    var searchText by remember { mutableStateOf("") }
+    var selectedChannel by remember { mutableStateOf<TvChannel?>(null) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = "No se pudo reproducir este canal (${error.errorCodeName})."
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
 
     val groups = listOf("Todas") + channels.map { it.group }.distinct().sorted()
     val visibleChannels = channels.filter { channel ->
@@ -106,6 +133,24 @@ private fun LumaHome(
                     Text("Importar lista M3U / M3U8")
                 }
                 Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
+
+                selectedChannel?.let { channel ->
+                    Text("Reproduciendo: ${channel.name}", color = Color(0xFFEAF7F7),
+                        style = MaterialTheme.typography.titleMedium)
+                    AndroidView(
+                        factory = { viewContext ->
+                            PlayerView(viewContext).apply {
+                                this.player = player
+                                useController = true
+                            }
+                        },
+                        update = { it.player = player },
+                        modifier = Modifier.fillMaxWidth().height(220.dp)
+                    )
+                    playbackError?.let {
+                        Text(it, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
 
                 if (channels.isNotEmpty()) {
                     OutlinedTextField(
@@ -135,7 +180,13 @@ private fun LumaHome(
                     ) {
                         items(visibleChannels, key = { it.url }) { channel ->
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedChannel = channel
+                                    playbackError = null
+                                    player.setMediaItem(MediaItem.fromUri(channel.url))
+                                    player.prepare()
+                                    player.playWhenReady = true
+                                },
                                 border = BorderStroke(1.dp, Color(0xFF29434A))
                             ) {
                                 Column(
@@ -150,7 +201,7 @@ private fun LumaHome(
                     }
                 } else {
                     Text(
-                        "La primera prueba es la importación y lectura local. Todavía no se conecta a servidores ni reproduce vídeo.",
+                        "La primera prueba es la importación y lectura local. La reproducción se habilita al seleccionar un canal de una lista M3U/M3U8.",
                         color = Color(0xFF9FB7BC),
                         style = MaterialTheme.typography.bodyMedium
                     )
