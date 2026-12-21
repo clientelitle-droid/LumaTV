@@ -5,6 +5,11 @@ plugins {
 }
 
 val ciVersionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull() ?: 2
+val signingStorePath = providers.environmentVariable("LUMATV_KEYSTORE_PATH").orNull
+val signingStorePassword = providers.environmentVariable("LUMATV_STORE_PASSWORD").orNull
+val signingKeyAlias = providers.environmentVariable("LUMATV_KEY_ALIAS").orNull
+val signingKeyPassword = providers.environmentVariable("LUMATV_KEY_PASSWORD").orNull
+val hasPermanentSigning = listOf(signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword).all { !it.isNullOrBlank() }
 
 android {
     namespace = "cl.lumatv.app"
@@ -25,9 +30,24 @@ android {
         versionName = "0.1.${ciVersionCode}"
     }
 
+    if (hasPermanentSigning) {
+        signingConfigs {
+            create("permanent") {
+                storeFile = file(signingStorePath!!)
+                storeType = "PKCS12"
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
-        debug { }
+        debug {
+            if (hasPermanentSigning) signingConfig = signingConfigs.getByName("permanent")
+        }
         release {
+            if (hasPermanentSigning) signingConfig = signingConfigs.getByName("permanent")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
