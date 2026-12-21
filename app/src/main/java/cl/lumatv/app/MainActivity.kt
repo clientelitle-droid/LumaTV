@@ -45,6 +45,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -375,18 +376,55 @@ private fun ChannelPlayer(
                     override fun onIsPlayingChanged(isPlayingNow: Boolean) { if (isPlayingNow) playbackStatus = "Reproduciendo" }
                     override fun onTracksChanged(tracks: Tracks) {
                         val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-                        val audioFormats = audioGroups.flatMap { group ->
-                            (0 until group.length).map { index -> group.getTrackFormat(index) }
+                        val supportedAudio = audioGroups.flatMap { group ->
+                            (0 until group.length)
+                                .filter { index -> group.isTrackSupported(index) }
+                                .map { index -> group to index }
                         }
-                        playbackStatus = if (audioFormats.isEmpty()) {
-                            "Sin pista de audio detectada en esta transmisión."
-                        } else {
-                            val formats = audioFormats.mapNotNull { format ->
-                                format.label?.takeIf { it.isNotBlank() }
-                                    ?: format.codecs?.takeIf { it.isNotBlank() }
-                                    ?: format.sampleMimeType
-                            }.distinct().joinToString(", ")
-                            "Pista(s) de audio detectada(s): " + formats
+                        val selectedAudio = audioGroups.any { group ->
+                            (0 until group.length).any { index ->
+                                group.isTrackSelected(index) && group.isTrackSupported(index)
+                            }
+                        }
+
+                        // Algunas listas HLS exponen varias pistas, pero el selector puede
+                        // quedarse sin una pista activa. En ese caso elegimos español si existe;
+                        // si no, la primera pista que el dispositivo declara compatible.
+                        if (!selectedAudio) {
+                            val preferred = supportedAudio.firstOrNull { (group, index) ->
+                                group.getTrackFormat(index).language?.startsWith("es", ignoreCase = true) == true
+                            } ?: supportedAudio.firstOrNull()
+
+                            if (preferred != null) {
+                                val (group, index) = preferred
+                                trackSelector.setParameters(
+                                    trackSelector.buildUponParameters()
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                        .setOverrideForType(
+                                            TrackSelectionOverride(group.mediaTrackGroup, listOf(index))
+                                        )
+                                        .build()
+                                )
+                            }
+                        }
+
+                        val activeFormats = audioGroups.flatMap { group ->
+                            (0 until group.length)
+                                .filter { index -> group.isTrackSelected(index) }
+                                .map { index -> group.getTrackFormat(index) }
+                        }
+                        playbackStatus = when {
+                            selectedAudio -> {
+                                val formats = activeFormats.mapNotNull { format ->
+                                    format.label?.takeIf { it.isNotBlank() }
+                                        ?: format.codecs?.takeIf { it.isNotBlank() }
+                                        ?: format.sampleMimeType
+                                }.distinct().joinToString(", ")
+                                "Audio activo: " + formats
+                            }
+                            supportedAudio.isNotEmpty() -> "Pista compatible encontrada; activando audio…"
+                            audioGroups.isNotEmpty() -> "Hay pista de audio, pero el dispositivo no la admite."
+                            else -> "La transmisión no ofrece una pista de audio."
                         }
                     }
                     override fun onPlayerError(error: PlaybackException) { playbackStatus = "Error (" + error.errorCodeName + "): " + (error.message ?: "formato o servidor no compatible") }
