@@ -314,6 +314,15 @@ private fun ChannelPlayer(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var playbackStatus by remember(channel.url) { mutableStateOf("Conectando con " + channel.name + "…") }
+    val ffmpegDiagnostic = remember {
+        runCatching {
+            val library = Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary")
+            library.getMethod("isAvailable").invoke(null) as? Boolean ?: false
+        }.fold(
+            onSuccess = { available -> if (available) "FFmpeg/JNI disponible" else "FFmpeg presente, JNI no disponible" },
+            onFailure = { error -> "FFmpeg no cargó: " + (error.cause?.javaClass?.simpleName ?: error.javaClass.simpleName) }
+        )
+    }
     val trackSelector = remember(channel.url) {
         DefaultTrackSelector(context).apply {
             setParameters(buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false))
@@ -440,6 +449,7 @@ private fun ChannelPlayer(
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(playbackStatus, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
+        Text("Diagnóstico: " + ffmpegDiagnostic, color = Color(0xFF8FAFB5), style = MaterialTheme.typography.labelSmall)
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).also { view ->
