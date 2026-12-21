@@ -25,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -193,15 +192,15 @@ private fun LumaHome(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             FilterChip(
-                                selected = !showFavorites,
-                                onClick = { showFavorites = false },
+                                selected = !showFavorites && selectedGroup == "Todas",
+                                onClick = { selectedGroup = "Todas"; showFavorites = false },
                                 label = { Text("Todos") }
                             )
                         }
                         item {
                             FilterChip(
                                 selected = showFavorites,
-                                onClick = { showFavorites = true },
+                                onClick = { selectedGroup = "Todas"; showFavorites = true },
                                 label = { Text("★ Favoritos") }
                             )
                         }
