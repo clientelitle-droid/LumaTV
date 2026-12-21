@@ -480,22 +480,29 @@ private fun ChannelPlayer(
             },
             modifier = Modifier.fillMaxWidth().weight(1f)
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TextButton(onClick = onPreviousChannel) { Text("◀ Anterior") }
-            TextButton(onClick = onNextChannel) { Text("Siguiente ▶") }
-            TextButton(onClick = { onAudioTracks(player) }) { Text("Audio") }
-            TextButton(onClick = {
-                resizeMode = when (resizeMode) {
-                    AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                TextButton(onClick = onPreviousChannel) { Text("◀ Anterior") }
+                TextButton(onClick = onNextChannel) { Text("Siguiente ▶") }
+                TextButton(onClick = { onAudioTracks(player) }) { Text("Audio") }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                TextButton(onClick = {
+                    resizeMode = when (resizeMode) {
+                        AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                }) { Text("Escala: $resizeLabel") }
+                TextButton(onClick = onFullscreenToggle) {
+                    Text(if (fullscreen) "Salir de pantalla completa" else "Pantalla completa")
                 }
-            }) { Text("Escala: $resizeLabel") }
-            TextButton(onClick = onFullscreenToggle) {
-                Text(if (fullscreen) "Salir de pantalla completa" else "Pantalla completa")
             }
         }
     }
