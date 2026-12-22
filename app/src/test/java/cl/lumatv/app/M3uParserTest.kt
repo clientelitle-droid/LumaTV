@@ -38,6 +38,47 @@ class M3uParserTest {
     }
 
     @Test
+    fun filtersExplicitEnglishAndKeepsSpanishOrUnknownLanguage() {
+        val input = """
+            #EXTM3U
+            #EXTINF:-1 tvg-language="English",News Channel
+            https://stream.test/english.m3u8
+            #EXTINF:-1 tvg-language="Spanish",Noticias
+            https://stream.test/spanish.m3u8
+            #EXTINF:-1 tvg-language="French",Actualités
+            https://stream.test/french.m3u8
+            #EXTINF:-1,Canal sin idioma declarado
+            https://stream.test/unknown.m3u8
+            #EXTINF:-1,Movie Channel [EN]
+            https://stream.test/english-name.m3u8
+        """.trimIndent()
+
+        val channels = M3uParser.parse(input)
+        assertEquals(
+            listOf("Noticias", "Canal sin idioma declarado"),
+            channels.map { it.name }
+        )
+        assertEquals("Spanish", channels.first().language)
+    }
+
+    @Test
+    fun filtersRegionalEnglishLanguageCodes() {
+        val channel = TvChannel(name = "International News", url = "https://stream.test/en-us", language = "en-US")
+        assertEquals(false, M3uCatalogFilter.keepSpanishOrUnknown(channel))
+    }
+
+    @Test
+    fun canDisableLanguageFilterForFullCatalog() {
+        val input = """
+            #EXTM3U
+            #EXTINF:-1 tvg-language="English",News
+            https://stream.test/news
+        """.trimIndent()
+
+        assertEquals(1, M3uParser.parse(input, spanishOnly = false).size)
+    }
+
+    @Test
     fun ignoresCommentsAndUnsupportedSchemes() {
         val input = """
             #EXTM3U
