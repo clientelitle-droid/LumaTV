@@ -89,6 +89,9 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+
+        // Carga inicial del catálogo configurado para LumaTV.
+        loadManualPlaylist("http://167.249.29.107:8000/playlist.m3u8")
     }
 
     private fun loadManualPlaylist(text: String) {
