@@ -9,12 +9,7 @@ data class TvChannel(
     val tvgId: String? = null
 )
 
-/**
- * Conservative catalog cleanup:
- * - Always removes duplicate stream URLs.
- * - Removes channels explicitly marked as English or another non-Spanish language.
- * - Keeps channels with unknown language metadata to avoid deleting valid Spanish channels.
- */
+/** Conservative cleanup: remove known non-Spanish streams, preserve unknown languages. */
 object M3uCatalogFilter {
     private val spanishMarkers = setOf("es", "spa", "spanish", "espanol", "español", "castellano")
     private val englishMarkers = setOf("en", "eng", "english")
@@ -28,7 +23,7 @@ object M3uCatalogFilter {
         "ja", "jpn", "japanese", "japones", "japonés"
     )
     private val explicitEnglishName = Regex(
-        """(?:\\[(?:en|eng|english)\\]|\\((?:en|eng|english)\\)|[-_]\\s*(?:en|eng|english)\\s*$)""",
+        """(?:\[(?:en|eng|english)\]|\((?:en|eng|english)\)|[-_]\s*(?:en|eng|english)\s*$)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -36,7 +31,7 @@ object M3uCatalogFilter {
         val language = channel.language?.trim()?.lowercase()
             ?.replace('_', '-')?.takeIf { it.isNotBlank() }
         if (language != null) {
-            val markers = language.split(Regex("""[,;/|\\s-]+"""))
+            val markers = language.split(Regex("""[,;/|\s-]+"""))
                 .filter { it.isNotBlank() }
                 .toSet()
             if (markers.any { it in spanishMarkers } ||
@@ -57,7 +52,7 @@ object M3uCatalogFilter {
 }
 
 object M3uParser {
-    private val attributeRegex = Regex("""([\\w-]+)="([^"]*)"""")
+    private val attributeRegex = Regex("""([\w-]+)="([^"]*)"""")
 
     fun parse(text: String, spanishOnly: Boolean = true): List<TvChannel> {
         val result = linkedMapOf<String, TvChannel>()
