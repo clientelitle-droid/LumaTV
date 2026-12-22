@@ -33,7 +33,7 @@ object M3uCatalogFilter {
         "id", "ind", "indonesian", "indonesio", "th", "tha", "thai", "tailandes", "tailandés",
         "vi", "vie", "vietnamese", "vietnamita", "fa", "fas", "persian", "persa"
     )
-    private val explicitEnglishName = Regex(
+    private val explicitNonSpanishName = Regex(
         """(?:\[(?:en|eng|english)\]|\((?:en|eng|english)\)|[-_]\s*(?:en|eng|english)\s*$)""",
         RegexOption.IGNORE_CASE
     )
