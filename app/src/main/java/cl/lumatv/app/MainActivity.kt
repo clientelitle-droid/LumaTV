@@ -118,7 +118,7 @@ private fun LumaHome(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
-                Text("Televisión en español · Chile y Latinoamérica", color = Color(0xFF9FB7BC))
+                Text("Televisión en español · Chile, Latinoamérica y España", color = Color(0xFF9FB7BC))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.weight(1f)) {
                         Text(if (isRefreshing) "Actualizando…" else "Actualizar canales")
@@ -177,7 +177,7 @@ private fun LumaHome(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Text("Fuentes: Nexonic IPTV · catálogo español y Chile", color = Color(0xFF66848A), style = MaterialTheme.typography.labelSmall)
+                Text("Fuentes: Nexonic Verified · categorías de Cristal Clear Xuper", color = Color(0xFF66848A), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
