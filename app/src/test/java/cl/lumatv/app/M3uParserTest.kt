@@ -62,6 +62,12 @@ class M3uParserTest {
     }
 
     @Test
+    fun filtersRegionalEnglishLanguageCodes() {
+        val channel = TvChannel(name = "International News", url = "https://stream.test/en-us", language = "en-US")
+        assertEquals(false, M3uCatalogFilter.keepSpanishOrUnknown(channel))
+    }
+
+    @Test
     fun canDisableLanguageFilterForFullCatalog() {
         val input = """
             #EXTM3U
