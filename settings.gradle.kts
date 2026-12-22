@@ -4,17 +4,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        exclusiveContent {
-            forRepository {
-                ivy {
-                    name = "GlimtFfmpeg"
-                    url = uri("https://github.com/linusbjorklund/matinee-ffmpeg/releases/download")
-                    patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
-                    metadataSources { artifact() }
-                }
-            }
-            filter { includeGroup("io.github.linusbjorklund.glimt") }
-        }
     }
 }
 rootProject.name = "LumaTV"
