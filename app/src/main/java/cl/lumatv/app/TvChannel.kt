@@ -9,10 +9,57 @@ data class TvChannel(
     val tvgId: String? = null
 )
 
-object M3uParser {
-    private val attributeRegex = Regex("""([\w-]+)="([^"]*)""")
+/**
+ * Conservative catalog cleanup:
+ * - Always removes duplicate stream URLs.
+ * - Removes channels explicitly marked as English or another non-Spanish language.
+ * - Keeps channels with unknown language metadata to avoid deleting valid Spanish channels.
+ */
+object M3uCatalogFilter {
+    private val spanishMarkers = setOf("es", "spa", "spanish", "espanol", "español", "castellano")
+    private val englishMarkers = setOf("en", "eng", "english")
+    private val knownNonSpanishMarkers = setOf(
+        "fr", "fra", "fre", "french", "frances", "français",
+        "de", "deu", "ger", "german", "alemán", "aleman",
+        "it", "ita", "italian", "italiano",
+        "pt", "por", "portuguese", "portugues", "português",
+        "ru", "rus", "russian", "ruso",
+        "zh", "zho", "chinese", "chino",
+        "ja", "jpn", "japanese", "japones", "japonés"
+    )
+    private val explicitEnglishName = Regex(
+        """(?:\\[(?:en|eng|english)\\]|\\((?:en|eng|english)\\)|[-_]\\s*(?:en|eng|english)\\s*$)""",
+        RegexOption.IGNORE_CASE
+    )
 
-    fun parse(text: String): List<TvChannel> {
+    fun keepSpanishOrUnknown(channel: TvChannel): Boolean {
+        val language = channel.language?.trim()?.lowercase()
+            ?.replace('_', '-')?.takeIf { it.isNotBlank() }
+        if (language != null) {
+            val markers = language.split(Regex("""[,;/|\\s-]+"""))
+                .filter { it.isNotBlank() }
+                .toSet()
+            if (markers.any { it in spanishMarkers } ||
+                language in spanishMarkers ||
+                language.startsWith("es-")
+            ) return true
+            if (markers.any { it in englishMarkers || it in knownNonSpanishMarkers } ||
+                language in englishMarkers || language in knownNonSpanishMarkers
+            ) return false
+        }
+        return !explicitEnglishName.containsMatchIn(channel.name)
+    }
+
+    fun clean(channels: List<TvChannel>, spanishOnly: Boolean = true): List<TvChannel> {
+        val unique = channels.distinctBy { it.url.trim().lowercase() }
+        return if (spanishOnly) unique.filter(::keepSpanishOrUnknown) else unique
+    }
+}
+
+object M3uParser {
+    private val attributeRegex = Regex("""([\\w-]+)="([^"]*)"""")
+
+    fun parse(text: String, spanishOnly: Boolean = true): List<TvChannel> {
         val result = linkedMapOf<String, TvChannel>()
         var pendingName = ""
         var pendingGroup = "Sin categoría"
@@ -57,7 +104,7 @@ object M3uParser {
                 }
             }
         }
-        return result.values.toList()
+        return M3uCatalogFilter.clean(result.values.toList(), spanishOnly)
     }
 
     private fun isSupportedStreamUrl(value: String): Boolean {
