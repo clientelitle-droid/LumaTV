@@ -20,7 +20,18 @@ object M3uCatalogFilter {
         "pt", "por", "portuguese", "portugues", "português",
         "ru", "rus", "russian", "ruso",
         "zh", "zho", "chinese", "chino",
-        "ja", "jpn", "japanese", "japones", "japonés"
+        "ja", "jpn", "japanese", "japones", "japonés",
+        "nl", "nld", "dut", "dutch", "neerlandes", "neerlandés",
+        "ar", "ara", "arabic", "arabe", "árabe",
+        "hi", "hin", "hindi", "ko", "kor", "korean", "coreano",
+        "tr", "tur", "turkish", "turco", "el", "gre", "greek", "griego",
+        "pl", "pol", "polish", "polaco", "sv", "swe", "swedish", "sueco",
+        "no", "nor", "norwegian", "noruego", "da", "dan", "danish", "danes", "danés",
+        "fi", "fin", "finnish", "finlandes", "finlandés", "cs", "ces", "czech", "checo",
+        "hu", "hun", "hungarian", "hungaro", "húngaro", "ro", "ron", "romanian", "rumano",
+        "uk", "ukr", "ukrainian", "ucraniano", "he", "heb", "hebrew", "hebreo",
+        "id", "ind", "indonesian", "indonesio", "th", "tha", "thai", "tailandes", "tailandés",
+        "vi", "vie", "vietnamese", "vietnamita", "fa", "fas", "persian", "persa"
     )
     private val explicitEnglishName = Regex(
         """(?:\[(?:en|eng|english)\]|\((?:en|eng|english)\)|[-_]\s*(?:en|eng|english)\s*$)""",
@@ -42,7 +53,7 @@ object M3uCatalogFilter {
                 language in englishMarkers || language in knownNonSpanishMarkers
             ) return false
         }
-        return !explicitEnglishName.containsMatchIn(channel.name)
+        return !explicitNonSpanishName.containsMatchIn(channel.name)
     }
 
     fun clean(channels: List<TvChannel>, spanishOnly: Boolean = true): List<TvChannel> {
