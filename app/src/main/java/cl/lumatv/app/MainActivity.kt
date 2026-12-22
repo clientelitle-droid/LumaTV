@@ -36,7 +36,8 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var channels by mutableStateOf<List<TvChannel>>(emptyList())
-    private var statusMessage by mutableStateOf("Importa una lista M3U o M3U8 para comenzar.")
+    private var statusMessage by mutableStateOf("Conectando con el catálogo público…")
+    private var isRefreshing by mutableStateOf(false)
     private lateinit var playlistPicker: androidx.activity.result.ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,8 +51,22 @@ class MainActivity : ComponentActivity() {
             LumaHome(
                 channels = channels,
                 statusMessage = statusMessage,
-                onImport = { playlistPicker.launch(arrayOf("*/*")) }
+                isRefreshing = isRefreshing,
+                onImport = { playlistPicker.launch(arrayOf("*/*")) },
+                onRefresh = { refreshCatalog() }
             )
+        }
+        refreshCatalog()
+    }
+
+    private fun refreshCatalog() {
+        if (isRefreshing) return
+        isRefreshing = true
+        lifecycleScope.launch {
+            val result = StartupAgent.loadCatalog(this@MainActivity)
+            channels = result.channels
+            statusMessage = result.detail
+            isRefreshing = false
         }
     }
 
@@ -70,7 +85,7 @@ class MainActivity : ComponentActivity() {
                 statusMessage = if (result.isEmpty()) {
                     "No se encontraron canales válidos. Comprueba que sea una lista M3U/M3U8."
                 } else {
-                    "Lista cargada: ${result.size} canales."
+                    "Lista importada · ${result.size} canales"
                 }
             }.onFailure {
                 statusMessage = "No se pudo leer el archivo. Prueba con otra lista."
@@ -83,7 +98,9 @@ class MainActivity : ComponentActivity() {
 private fun LumaHome(
     channels: List<TvChannel>,
     statusMessage: String,
-    onImport: () -> Unit
+    isRefreshing: Boolean,
+    onImport: () -> Unit,
+    onRefresh: () -> Unit
 ) {
     var selectedGroup by androidx.compose.runtime.remember { mutableStateOf("Todas") }
     var searchText by androidx.compose.runtime.remember { mutableStateOf("") }
@@ -101,9 +118,14 @@ private fun LumaHome(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Luma TV", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFEAF7F7))
-                Text("Tu biblioteca de canales", color = Color(0xFF9FB7BC))
-                Button(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
-                    Text("Importar lista M3U / M3U8")
+                Text("Televisión en español · Chile y Latinoamérica", color = Color(0xFF9FB7BC))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.weight(1f)) {
+                        Text(if (isRefreshing) "Actualizando…" else "Actualizar canales")
+                    }
+                    Button(onClick = onImport, modifier = Modifier.weight(1f)) {
+                        Text("Importar M3U")
+                    }
                 }
                 Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
 
@@ -125,7 +147,7 @@ private fun LumaHome(
                         }
                     }
                     Text(
-                        "${visibleChannels.size} canales",
+                        "${visibleChannels.size} canales · ${groups.size - 1} categorías",
                         color = Color(0xFF9FB7BC),
                         style = MaterialTheme.typography.labelMedium
                     )
@@ -150,11 +172,12 @@ private fun LumaHome(
                     }
                 } else {
                     Text(
-                        "La primera prueba es la importación y lectura local. Todavía no se conecta a servidores ni reproduce vídeo.",
+                        "El catálogo se carga desde listas públicas. Si no hay conexión, puedes importar una lista M3U propia.",
                         color = Color(0xFF9FB7BC),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+                Text("Fuentes: Nexonic IPTV · catálogo español y Chile", color = Color(0xFF66848A), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
