@@ -63,7 +63,7 @@ class WiwyCatalogSourceTest {
     }
 
     @Test
-    fun supportsCategoryMapsAndDoesNotFilterLanguages() {
+    fun supportsCategoryMapsAndExcludesExplicitNonSpanishLanguages() {
         val json = """
             {
               "Noticias": [
