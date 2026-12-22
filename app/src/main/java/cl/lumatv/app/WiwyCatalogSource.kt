@@ -195,11 +195,11 @@ object WiwyCatalogSource {
     private fun filterOnline(channels: List<TvChannel>): List<TvChannel> {
         val spanish = M3uCatalogFilter.clean(channels, spanishOnly = true)
         if (spanish.isEmpty()) return emptyList()
-        val executor = Executors.newFixedThreadPool(10)
+        val executor = Executors.newFixedThreadPool(20)
         return try {
             val checks = executor.invokeAll(
                 spanish.map { channel -> Callable { channel to isOnline(channel.url) } },
-                7, TimeUnit.SECONDS
+                35, TimeUnit.SECONDS
             )
             checks.mapNotNull { future ->
                 runCatching { future.get() }.getOrNull()?.takeIf { it.second }?.first
@@ -220,7 +220,7 @@ object WiwyCatalogSource {
                 .header("User-Agent", "LumaTV/1.1 (Android)")
                 .build()
             val call = client.newCall(request)
-            call.timeout().timeout(5, TimeUnit.SECONDS)
+            call.timeout().timeout(4, TimeUnit.SECONDS)
             call.execute().use { response ->
                 response.isSuccessful || response.code == 416
             }
