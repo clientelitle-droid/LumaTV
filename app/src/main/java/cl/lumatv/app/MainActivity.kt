@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
                     "Catálogo Wiwy cargado: ${loaded.size} canales en ${loaded.map { it.group }.distinct().size} categorías."
                 }
             }.onFailure { error ->
-                statusMessage = "No se pudo cargar el catálogo Wiwy: ${error.message ?: "error de conexión"}. Puedes reintentar o importar una lista."
+                statusMessage = "No se pudo cargar el catálogo Wiwy: ${error.message ?: "error de conexión"}. Puedes reintentar la carga Wiwy o importar una lista en español."
             }
         }
     }
@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
-                        M3uParser.parse(reader.readText(), spanishOnly = false)
+                        M3uParser.parse(reader.readText(), spanishOnly = true)
                     } ?: emptyList()
                 }
             }
@@ -272,7 +272,7 @@ private fun LumaHome(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Pega un enlace a una lista o su contenido. Se conservarán las categorías y los canales de todos los idiomas.",
+                        "Pega un enlace o contenido M3U. Se conservarán las categorías y solo los canales en español/castellano.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
