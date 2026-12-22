@@ -3,7 +3,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ "main", "feature/manual-m3u-editor" ]
+    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
