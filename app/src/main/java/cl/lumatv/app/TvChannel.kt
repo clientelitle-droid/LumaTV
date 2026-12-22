@@ -3,19 +3,19 @@ package cl.lumatv.app
 data class TvChannel(
     val name: String,
     val url: String,
-    val group: String = "Sin categoría",
+    val group: String = "General",
     val logoUrl: String? = null,
     val language: String? = null,
     val tvgId: String? = null
 )
 
 object M3uParser {
-    private val attributeRegex = Regex("""([\w-]+)="([^"]*)""")
+    private val attributeRegex = Regex("""([\\w-]+)="([^"]*)""")
 
     fun parse(text: String): List<TvChannel> {
         val result = linkedMapOf<String, TvChannel>()
         var pendingName = ""
-        var pendingGroup = "Sin categoría"
+        var pendingGroup = "General"
         var pendingLogo: String? = null
         var pendingLanguage: String? = null
         var pendingId: String? = null
@@ -29,14 +29,13 @@ object M3uParser {
                     pendingName = displayName.ifBlank {
                         attributes["tvg-name"]?.takeIf(String::isNotBlank) ?: "Canal sin nombre"
                     }
-                    pendingGroup = attributes["group-title"]
-                        ?.takeIf(String::isNotBlank) ?: "Sin categoría"
+                    pendingGroup = normalizeCategory(attributes["group-title"])
                     pendingLogo = attributes["tvg-logo"]?.takeIf(String::isNotBlank)
                     pendingLanguage = attributes["tvg-language"]?.takeIf(String::isNotBlank)
                     pendingId = attributes["tvg-id"]?.takeIf(String::isNotBlank)
                 }
                 line.startsWith("#EXTGRP:", ignoreCase = true) -> {
-                    pendingGroup = line.substringAfter(':').trim().ifBlank { pendingGroup }
+                    pendingGroup = normalizeCategory(line.substringAfter(':'))
                 }
                 !line.startsWith("#") && isSupportedStreamUrl(line) -> {
                     if (line !in result) {
@@ -50,7 +49,7 @@ object M3uParser {
                         )
                     }
                     pendingName = ""
-                    pendingGroup = "Sin categoría"
+                    pendingGroup = "General"
                     pendingLogo = null
                     pendingLanguage = null
                     pendingId = null
@@ -60,10 +59,28 @@ object M3uParser {
         return result.values.toList()
     }
 
+    private fun normalizeCategory(raw: String?): String {
+        val value = raw?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        return when (value) {
+            "news", "news;public" -> "Noticias"
+            "documentary" -> "Documentales"
+            "kids", "children" -> "Infantil"
+            "music" -> "Música"
+            "sports" -> "Deportes"
+            "movies", "movie" -> "Cine"
+            "series" -> "Series"
+            "culture" -> "Cultura"
+            "education" -> "Educación"
+            "entertainment" -> "Entretenimiento"
+            "lifestyle" -> "Estilo de vida"
+            "religious" -> "Cultura"
+            "general", "public", "" -> "General"
+            else -> raw?.substringBefore(';')?.trim()?.replaceFirstChar { it.uppercase() } ?: "General"
+        }
+    }
+
     private fun isSupportedStreamUrl(value: String): Boolean {
         val lower = value.lowercase()
-        return lower.startsWith("http://") ||
-            lower.startsWith("https://") ||
-            lower.startsWith("rtsp://")
+        return lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("rtsp://")
     }
 }
