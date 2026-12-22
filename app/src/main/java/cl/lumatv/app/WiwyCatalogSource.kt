@@ -101,7 +101,7 @@ object WiwyCatalogSource {
             }
             is JSONObject -> {
                 channelFromObject(value, groupHint)?.let { channel ->
-                    output.putIfAbsent(channel.url.trim().lowercase(Locale.ROOT), channel)
+                    addIfMissing(output, channel)
                     return
                 }
 
@@ -131,7 +131,7 @@ object WiwyCatalogSource {
                                 runCatching {
                                     loadUrl(child, visited, depth + 1)
                                 }.getOrNull()?.forEach { channel ->
-                                    output.putIfAbsent(channel.url.trim().lowercase(Locale.ROOT), channel)
+                                    addIfMissing(output, channel)
                                 }
                             }
                         }
@@ -142,11 +142,16 @@ object WiwyCatalogSource {
                 val nested = value.trim()
                 if (nested.startsWith("#EXTM3U", ignoreCase = true)) {
                     M3uParser.parse(nested, spanishOnly = false).forEach { channel ->
-                        output.putIfAbsent(channel.url.trim().lowercase(Locale.ROOT), channel)
+                        addIfMissing(output, channel)
                     }
                 }
             }
         }
+    }
+
+    private fun addIfMissing(output: LinkedHashMap<String, TvChannel>, channel: TvChannel) {
+        val key = channel.url.trim().lowercase(Locale.ROOT)
+        if (!output.containsKey(key)) output[key] = channel
     }
 
     private fun channelFromObject(value: JSONObject, groupHint: String): TvChannel? {
