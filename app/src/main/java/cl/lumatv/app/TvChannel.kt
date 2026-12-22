@@ -34,7 +34,7 @@ object M3uCatalogFilter {
         "vi", "vie", "vietnamese", "vietnamita", "fa", "fas", "persian", "persa"
     )
     private val explicitNonSpanishName = Regex(
-        """(?:\[(?:en|eng|english)\]|\((?:en|eng|english)\)|[-_]\s*(?:en|eng|english)\s*$)""",
+        """(?:\[(?:en|eng|english|fr|fra|de|ger|it|ita|pt|por|ru|rus|zh|zho|ja|jpn|nl|dut|ar|ara|hi|hin|ko|kor|tr|tur|el|gre|pl|pol|sv|swe|no|nor|da|dan|fi|fin|cs|ces|hu|hun|ro|ron|uk|ukr|he|heb|id|ind|th|tha|vi|vie)\]|\((?:en|eng|english|fr|fra|de|ger|it|ita|pt|por|ru|rus|zh|zho|ja|jpn|nl|dut|ar|ara|hi|hin|ko|kor|tr|tur|el|gre|pl|pol|sv|swe|no|nor|da|dan|fi|fin|cs|ces|hu|hun|ro|ron|uk|ukr|he|heb|id|ind|th|tha|vi|vie)\)|[-_]\s*(?:en|eng|english|fr|fra|de|ger|it|ita|pt|por|ru|rus|zh|zho|ja|jpn|nl|dut|ar|ara|hi|hin|ko|kor|tr|tur|el|gre|pl|pol|sv|swe|no|nor|da|dan|fi|fin|cs|ces|hu|hun|ro|ron|uk|ukr|he|heb|id|ind|th|tha|vi|vie)\s*$)""",
         RegexOption.IGNORE_CASE
     )
 
