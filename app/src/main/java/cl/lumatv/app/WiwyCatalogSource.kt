@@ -27,7 +27,7 @@ object WiwyCatalogSource {
 
     private val playlistKeys = setOf(
         "playlist", "playlisturl", "m3u", "m3u8", "source", "sourceurl",
-        "catalogurl", "channelsurl", "endpoint", "configurl", "feed"
+        "catalogurl", "channelsurl", "endpoint", "configurl", "feed", "url", "m3uurl", "feedurl", "manifest"
     )
     private val structuralKeys = setOf(
         "channels", "items", "streams", "stations", "tv", "catalog",
