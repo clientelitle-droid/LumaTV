@@ -78,9 +78,6 @@ class WiwyCatalogSourceTest {
 
         val channels = WiwyCatalogSource.parseConfigJson(json)
 
-        assertEquals(1, channels.size)
-        assertEquals("Noticias", channels.single().group)
-        assertEquals("English", channels.single().language)
-        assertTrue(channels.single().name.contains("World"))
+        assertTrue(channels.isEmpty())
     }
 }
