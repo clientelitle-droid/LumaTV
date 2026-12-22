@@ -90,7 +90,7 @@ jobs:
           test "$CERT_FINGERPRINT" = "310b4f96f7f49ded9c6003ea6c9e6331ab5fd893b7be2aa810af3d6d484e33e4"
           "$BUILD_TOOLS/aapt" dump badging release/LumaTV.apk | tee release/apk-badging.txt
           grep -q "package: name='cl.lumatv.app'" release/apk-badging.txt
-          grep -q "sdkVersion:'23'" release/apk-badging.txt
+          grep -q "sdkVersion:'22'" release/apk-badging.txt
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
