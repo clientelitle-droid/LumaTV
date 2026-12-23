@@ -2,6 +2,9 @@ package cl.lumatv.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import java.io.StringReader
+import java.io.StringWriter
 import org.junit.Test
 
 class M3uParserTest {
@@ -52,4 +55,24 @@ class M3uParserTest {
         assertEquals("Canal", channels.single().name)
         assertNull(channels.single().logoUrl)
     }
+
+    @Test
+    fun streamsPlaylistAndExportsValidM3u8Metadata() {
+        val input = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="one" tvg-language="Spanish" group-title="Noticias",Canal Uno
+            https://stream.test/one
+            #EXTINF:-1 group-title="Deportes",Canal Dos
+            https://stream.test/two
+        """.trimIndent()
+        val channels = M3uParser.parse(StringReader(input).buffered())
+        val output = StringWriter()
+        M3uExporter.write(channels, output)
+        assertEquals(2, channels.size)
+        assertTrue(output.toString().startsWith("#EXTM3U\n"))
+        assertTrue(output.toString().contains("tvg-language=\"Spanish\""))
+        assertTrue(output.toString().contains("group-title=\"Noticias\",Canal Uno"))
+        assertTrue(output.toString().contains("https://stream.test/two"))
+    }
+
 }
