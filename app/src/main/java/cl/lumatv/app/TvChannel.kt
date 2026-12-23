@@ -14,7 +14,7 @@ data class TvChannel(
 )
 
 object M3uParser {
-    private val attributeRegex = Regex("""([\w-]+)="([^"]*)"""")
+    private val attributeRegex = Regex("""([\w-]+)="([^"]*)""")
 
     fun parse(text: String): List<TvChannel> = parse(StringReader(text).buffered())
 
@@ -105,7 +105,7 @@ object M3uParser {
 
 object M3uExporter {
     fun write(channels: List<TvChannel>, writer: Writer) {
-        writer.write("#EXTM3U\\n")
+        writer.write("#EXTM3U\n")
         channels.forEach { channel ->
             val name = channel.name.safeAttribute()
             val group = channel.group.safeAttribute()
@@ -113,15 +113,16 @@ object M3uExporter {
             val language = channel.language?.safeAttribute()
             val id = channel.tvgId?.safeAttribute()
             writer.write("#EXTINF:-1")
-            if (!id.isNullOrBlank()) writer.write(" tvg-id=\\"$id\\"")
-            if (!name.isNullOrBlank()) writer.write(" tvg-name=\\"$name\\"")
-            if (!logo.isNullOrBlank()) writer.write(" tvg-logo=\\"$logo\\"")
-            if (!language.isNullOrBlank()) writer.write(" tvg-language=\\"$language\\"")
-            writer.write(" group-title=\\"$group\\",$name\\n")
+            if (!id.isNullOrBlank()) writer.write(" tvg-id=\"$id\"")
+            if (!name.isNullOrBlank()) writer.write(" tvg-name=\"$name\"")
+            if (!logo.isNullOrBlank()) writer.write(" tvg-logo=\"$logo\"")
+            if (!language.isNullOrBlank()) writer.write(" tvg-language=\"$language\"")
+            writer.write(" group-title=\"$group\",$name\n")
             writer.write(channel.url)
-            writer.write("\\n")
+            writer.write("\n")
         }
     }
 
-    private fun String.safeAttribute(): String = replace("\\", "\\\\").replace("\\\"", " ")
+    private fun String.safeAttribute(): String =
+        replace("\"", " ").replace("\r", " ").replace("\n", " ")
 }
