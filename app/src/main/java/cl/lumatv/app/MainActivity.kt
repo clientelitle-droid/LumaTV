@@ -1,10 +1,13 @@
 package cl.lumatv.app
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,6 +68,7 @@ class MainActivity : ComponentActivity() {
                 statusMessage = statusMessage,
                 isRefreshing = isRefreshing,
                 onToggleFavorite = ::toggleFavorite,
+                onPlayChannel = ::playChannel,
                 onImport = { playlistPicker.launch(arrayOf("*/*")) },
                 onExport = { exportPicker.launch("LumaTV_Total.m3u8") },
                 onRefresh = { refreshCatalog() }
@@ -76,6 +80,19 @@ class MainActivity : ComponentActivity() {
     private fun toggleFavorite(channel: TvChannel) {
         favoriteUrls = if (channel.url in favoriteUrls) favoriteUrls - channel.url else favoriteUrls + channel.url
         getSharedPreferences("lumatv_ui", MODE_PRIVATE).edit().putStringSet("favorites", favoriteUrls.toSet()).apply()
+    }
+
+    private fun playChannel(channel: TvChannel) {
+        val intent = Intent("com.example.iptv.action.PLAY_CHANNEL")
+            .setClassName("com.example.iptv", "com.example.iptv.MainActivity")
+            .putExtra("stream_url", channel.url)
+            .putExtra("channel_name", channel.name)
+        try {
+            startActivity(intent)
+            statusMessage = "Abriendo PlayerOne · ${channel.name}"
+        } catch (_: ActivityNotFoundException) {
+            statusMessage = "PlayerOne no está instalado. Instálalo para reproducir este canal."
+        }
     }
 
     private fun refreshCatalog() {
@@ -140,6 +157,7 @@ private fun LumaHome(
     statusMessage: String,
     isRefreshing: Boolean,
     onToggleFavorite: (TvChannel) -> Unit,
+    onPlayChannel: (TvChannel) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
     onRefresh: () -> Unit
@@ -223,7 +241,7 @@ private fun LumaHome(
                     ) {
                         items(visibleChannels, key = { it.url }) { channel ->
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().clickable { onPlayChannel(channel) },
                                 colors = CardDefaults.cardColors(containerColor = Color(0xFF172830))
                             ) {
                                 Row(
@@ -253,7 +271,7 @@ private fun LumaHome(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Text("Sin miniaturas automáticas ni procesos de reproducción en LumaTV.", color = Color(0xFF66848A), style = MaterialTheme.typography.labelSmall)
+                Text("Toca un canal para abrirlo en PlayerOne. LumaTV mantiene solo el catálogo.", color = Color(0xFF66848A), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
