@@ -2,6 +2,9 @@ package cl.lumatv.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import java.io.StringReader
+import java.io.StringWriter
 import org.junit.Test
 
 class M3uParserTest {
