@@ -25,7 +25,7 @@ object M3uParser {
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     val attributes = attributeRegex.findAll(line)
                         .associate { it.groupValues[1].lowercase() to it.groupValues[2] }
-                    val displayName = line.substringAfter(',', "").trim()
+                    val displayName = line.substringAfterUnquotedComma().trim()
                     pendingName = displayName.ifBlank {
                         attributes["tvg-name"]?.takeIf(String::isNotBlank) ?: "Canal sin nombre"
                     }
@@ -57,6 +57,21 @@ object M3uParser {
             }
         }
         return result.values.toList()
+    }
+
+    /**
+     * EXTINF metadata values are quoted and may themselves contain commas.
+     * The display-name separator is the first comma outside a quoted value.
+     */
+    private fun String.substringAfterUnquotedComma(): String {
+        var inQuotes = false
+        for (index in indices) {
+            when (this[index]) {
+                '"' -> inQuotes = !inQuotes
+                ',' -> if (!inQuotes) return substring(index + 1)
+            }
+        }
+        return ""
     }
 
     private fun normalizeCategory(raw: String?): String {
