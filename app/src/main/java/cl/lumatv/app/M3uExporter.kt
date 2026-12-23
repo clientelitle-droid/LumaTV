@@ -35,5 +35,5 @@ object M3uExporter {
     }
 
     private fun String.safeAttribute(): String =
-        replace("\"", " ").replace("\r", " ").replace("\n", " ").trim()
+        replace("\"", "'").replace("\r", " ").replace("\n", " ").trim()
 }
