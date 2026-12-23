@@ -1,8 +1,6 @@
 package cl.lumatv.app
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -15,7 +13,7 @@ import java.util.concurrent.TimeUnit
 data class CatalogResult(val channels: List<TvChannel>, val fromCache: Boolean, val detail: String)
 
 object StartupAgent {
-    private const val CACHE_FILE = "lumatv_catalog_v2.json"
+    private const val CACHE_FILE = "lumatv_catalog_v2.m3u8"
     private const val VERIFIED_URL = "https://nexonic-technologies.github.io/nexonic-iptv/playlists/verified.m3u"
     private const val CATEGORY_URL = "https://raw.githubusercontent.com/DarkCristian/Cristal-Clear-Xuper-IPTV/main/web/data/spa.m3u"
     private const val SPANISH_URL = "https://iptv-org.github.io/iptv/languages/spa.m3u"
@@ -59,17 +57,29 @@ object StartupAgent {
         val verifiedChannels = downloaded[0].orEmpty().filter { isSpanish(it.language) }
         val categoryChannels = downloaded[1].orEmpty().filter { isSpanish(it.language) || it.language.isNullOrBlank() }
         val spanishChannels = downloaded[2].orEmpty().filter { isSpanish(it.language) || it.language.isNullOrBlank() }
-        val categoryByUrl = (categoryChannels + spanishChannels).associate { it.url to it.group }
-        val merged = LinkedHashMap<String, TvChannel>(verifiedChannels.size + categoryChannels.size + spanishChannels.size)
+        val categoryByUrl = HashMap<String, String>(categoryChannels.size + spanishChannels.size)
+        categoryChannels.forEach { categoryByUrl.putIfAbsent(it.url, it.group) }
+        spanishChannels.forEach { categoryByUrl.putIfAbsent(it.url, it.group) }
+        val merged = LinkedHashMap<String, TvChannel>(
+            verifiedChannels.size + categoryChannels.size + spanishChannels.size
+        )
 
-        (verifiedChannels + categoryChannels + spanishChannels).forEach { channel ->
-            if (!merged.containsKey(channel.url)) {
-                val group = premiumClassicGroup(channel.name) ?: categoryByUrl[channel.url] ?: channel.group
-                merged[channel.url] = channel.copy(group = group)
+        fun addChannels(source: List<TvChannel>) {
+            source.forEach { channel ->
+                if (!merged.containsKey(channel.url)) {
+                    val group = premiumClassicGroup(channel.name)
+                        ?: categoryByUrl[channel.url]
+                        ?: channel.group
+                    merged[channel.url] = channel.copy(group = group)
+                }
             }
         }
+        addChannels(verifiedChannels)
+        addChannels(categoryChannels)
+        addChannels(spanishChannels)
 
-        val channels = merged.values.sortedWith(
+        val channels = ArrayList(merged.values)
+        channels.sortWith(
             compareBy<TvChannel> { groupOrder(it.group) }
                 .thenBy { it.group.lowercase() }
                 .thenBy { it.name.lowercase() }
@@ -88,40 +98,19 @@ object StartupAgent {
 
     private fun readCache(context: Context): List<TvChannel> = runCatching {
         val file = File(context.filesDir, CACHE_FILE)
-        if (!file.isFile) return emptyList()
-        val array = JSONArray(file.readText(Charsets.UTF_8))
-        buildList(array.length()) {
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                add(TvChannel(
-                    name = item.optString("n"),
-                    url = item.optString("u"),
-                    group = item.optString("g", "General"),
-                    logoUrl = item.optString("l").takeIf(String::isNotBlank),
-                    language = item.optString("a").takeIf(String::isNotBlank),
-                    tvgId = item.optString("i").takeIf(String::isNotBlank)
-                ))
-            }
-        }
+        if (!file.isFile || file.length() == 0L) return emptyList()
+        file.bufferedReader(Charsets.UTF_8).use(M3uParser::parse)
     }.getOrDefault(emptyList())
 
     private fun writeCache(context: Context, channels: List<TvChannel>) {
         runCatching {
-            val array = JSONArray()
-            channels.forEach { channel ->
-                array.put(JSONObject()
-                    .put("n", channel.name)
-                    .put("u", channel.url)
-                    .put("g", channel.group)
-                    .put("l", channel.logoUrl ?: "")
-                    .put("a", channel.language ?: "")
-                    .put("i", channel.tvgId ?: ""))
-            }
             val file = File(context.filesDir, CACHE_FILE)
             val temp = File(context.filesDir, "$CACHE_FILE.tmp")
-            temp.writeText(array.toString(), Charsets.UTF_8)
+            temp.bufferedWriter(Charsets.UTF_8).use { writer ->
+                M3uExporter.write(channels, writer)
+            }
             if (!temp.renameTo(file)) {
-                file.writeText(temp.readText(Charsets.UTF_8), Charsets.UTF_8)
+                temp.copyTo(file, overwrite = true)
                 temp.delete()
             }
         }
