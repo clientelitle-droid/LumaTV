@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private var playbackMessage by mutableStateOf("")
     private lateinit var player: ExoPlayer
     private lateinit var playlistPicker: androidx.activity.result.ActivityResultLauncher<Array<String>>
+    private lateinit var exportPicker: androidx.activity.result.ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +63,9 @@ class MainActivity : ComponentActivity() {
 
         playlistPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) importPlaylist(uri)
+        }
+        exportPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri: Uri? ->
+            if (uri != null) exportPlaylist(uri)
         }
 
         setContent {
@@ -79,6 +83,7 @@ class MainActivity : ComponentActivity() {
                     playbackMessage = ""
                 },
                 onImport = { playlistPicker.launch(arrayOf("*/*")) },
+                onExport = { exportPicker.launch("LumaTV_Total.m3u8") },
                 onRefresh = { refreshCatalog() }
             )
         }
@@ -112,6 +117,31 @@ class MainActivity : ComponentActivity() {
             channels = result.channels
             statusMessage = result.detail
             isRefreshing = false
+        }
+    }
+
+    private fun exportPlaylist(uri: Uri) {
+        val snapshot = channels.toList()
+        if (snapshot.isEmpty()) {
+            statusMessage = "No hay canales para exportar. Carga primero el catálogo completo."
+            return
+        }
+        statusMessage = "Preparando lista M3U8…"
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val output = contentResolver.openOutputStream(uri)
+                        ?: error("No se pudo abrir el archivo de destino")
+                    output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                        writer.write(M3uExporter.export(snapshot))
+                    }
+                }
+            }
+            result.onSuccess {
+                statusMessage = "Lista maestra exportada · ${snapshot.size} canales · UTF-8"
+            }.onFailure { error ->
+                statusMessage = "No se pudo exportar la lista: ${error.message ?: "error de escritura"}"
+            }
         }
     }
 
@@ -152,6 +182,7 @@ private fun LumaHome(
     onPlay: (TvChannel) -> Unit,
     onStopPlayback: () -> Unit,
     onImport: () -> Unit,
+    onExport: () -> Unit,
     onRefresh: () -> Unit
 ) {
     var selectedGroup by androidx.compose.runtime.remember { mutableStateOf("Todas") }
@@ -216,6 +247,13 @@ private fun LumaHome(
                         Button(onClick = onImport, modifier = Modifier.weight(1f)) {
                             Text("Importar M3U")
                         }
+                    }
+                    Button(
+                        onClick = onExport,
+                        enabled = channels.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Exportar lista total · M3U8")
                     }
                     Text(statusMessage, color = Color(0xFFB9D9D9), style = MaterialTheme.typography.bodySmall)
 
