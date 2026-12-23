@@ -102,27 +102,3 @@ object M3uParser {
         return lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("rtsp://")
     }
 }
-
-object M3uExporter {
-    fun write(channels: List<TvChannel>, writer: Writer) {
-        writer.write("#EXTM3U\n")
-        channels.forEach { channel ->
-            val name = channel.name.safeAttribute()
-            val group = channel.group.safeAttribute()
-            val logo = channel.logoUrl?.safeAttribute()
-            val language = channel.language?.safeAttribute()
-            val id = channel.tvgId?.safeAttribute()
-            writer.write("#EXTINF:-1")
-            if (!id.isNullOrBlank()) writer.write(" tvg-id=\"$id\"")
-            if (!name.isNullOrBlank()) writer.write(" tvg-name=\"$name\"")
-            if (!logo.isNullOrBlank()) writer.write(" tvg-logo=\"$logo\"")
-            if (!language.isNullOrBlank()) writer.write(" tvg-language=\"$language\"")
-            writer.write(" group-title=\"$group\",$name\n")
-            writer.write(channel.url)
-            writer.write("\n")
-        }
-    }
-
-    private fun String.safeAttribute(): String =
-        replace("\"", " ").replace("\r", " ").replace("\n", " ")
-}
