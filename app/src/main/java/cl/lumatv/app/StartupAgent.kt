@@ -58,8 +58,8 @@ object StartupAgent {
         val categoryChannels = downloaded[1].orEmpty().filter { isSpanish(it.language) || it.language.isNullOrBlank() }
         val spanishChannels = downloaded[2].orEmpty().filter { isSpanish(it.language) || it.language.isNullOrBlank() }
         val categoryByUrl = HashMap<String, String>(categoryChannels.size + spanishChannels.size)
-        categoryChannels.forEach { categoryByUrl.putIfAbsent(it.url, it.group) }
-        spanishChannels.forEach { categoryByUrl.putIfAbsent(it.url, it.group) }
+        categoryChannels.forEach { if (!categoryByUrl.containsKey(it.url)) categoryByUrl[it.url] = it.group }
+        spanishChannels.forEach { if (!categoryByUrl.containsKey(it.url)) categoryByUrl[it.url] = it.group }
         val merged = LinkedHashMap<String, TvChannel>(
             verifiedChannels.size + categoryChannels.size + spanishChannels.size
         )
