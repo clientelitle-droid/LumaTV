@@ -88,12 +88,20 @@ object StartupAgent {
             val cached = readCache(context)
             return@withContext CatalogResult(cached, true, "No llegaron canales válidos · se conserva la caché local")
         }
-        writeCache(context, channels)
         val updated = downloaded.count { it != null }
-        CatalogResult(
-            channels, false,
-            "Catálogo actualizado · $updated/3 fuentes · ${channels.size} canales en español"
-        )
+        if (downloaded.any { it == null }) {
+            // A partial refresh must not replace the last complete offline catalog.
+            CatalogResult(
+                channels, false,
+                "Catálogo parcial · $updated/3 fuentes · caché anterior preservada · ${channels.size} canales"
+            )
+        } else {
+            writeCache(context, channels)
+            CatalogResult(
+                channels, false,
+                "Catálogo actualizado · $updated/3 fuentes · ${channels.size} canales en español"
+            )
+        }
     }
 
     private fun readCache(context: Context): List<TvChannel> = runCatching {
