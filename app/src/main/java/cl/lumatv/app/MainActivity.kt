@@ -155,6 +155,8 @@ private fun LumaHome(
         debouncedSearch = searchText
     }
 
+    val groupCounts = remember(channels) { channels.groupingBy { it.group }.eachCount() }
+    val favoriteCount = remember(channels, favoriteUrls) { channels.count { it.url in favoriteUrls } }
     val groups = remember(channels) {
         listOf("Todas", "Favoritos") + channels.asSequence().map { it.group }.distinct().sorted().toList()
     }
@@ -206,8 +208,8 @@ private fun LumaHome(
                         items(groups, key = { it }) { group ->
                             val count = when (group) {
                                 "Todas" -> channels.size
-                                "Favoritos" -> favoriteUrls.size
-                                else -> channels.count { it.group == group }
+                                "Favoritos" -> favoriteCount
+                                else -> groupCounts[group] ?: 0
                             }
                             FilterChip(
                                 selected = selectedGroup == group,
